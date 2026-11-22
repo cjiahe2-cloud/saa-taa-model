@@ -1,0 +1,94 @@
+"""Phase 1 pipeline: data -> CMAs -> two-stage hierarchical SAA per risk profile -> outputs for the dashboard.
+
+Usage:  python scripts/run_saa.py [--refresh]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+
+import numpy as np
+import pandas as pd
+
+from saataa.config import OUTPUT_DIR, load_universe, load_yaml
+from saataa.data import sources
+from saataa.data.returns import build_asset_returns, cash_return
+from saataa.saa.cma import build_cma, latest_fred, split_matrix, yahoo_trailing_pe
+from saataa.saa.hierarchical import build_saa
+
+OUT = OUTPUT_DIR / "saa"
+
+
+def block_correlations(corr: pd.DataFrame, blocks: dict) -> pd.DataFrame:
+    """Average pairwise correlation within each block (diagonal) and between blocks."""
+    groups = {spec["name"]: [a for a in spec["assets"] if a in corr.index] for spec in blocks.values()}
+    groups = {k: v for k, v in groups.items() if v and k != "Cash"}
+    out = pd.DataFrame(index=groups, columns=groups, dtype=float)
+    for a, ia in groups.items():
+        for b, ib in groups.items():
+            m = corr.loc[ia, ib].values
+            if a == b:
+                out.loc[a, b] = (m.sum() - len(ia)) / (m.size - len(ia)) if len(ia) > 1 else np.nan
+            else:
+                out.loc[a, b] = m.mean()
+    return out
+
+
+def main(refresh: bool = False) -> None:
+    uni, cfg = load_universe(), load_yaml("saa.yaml")
+    tickers = sorted({a["ticker"] for a in uni["assets"]} | set(uni["factor_series"]))
+    raw = sources.yahoo_monthly(tickers, refresh=refresh)
+    returns, _ = build_asset_returns(uni, raw)
+    excess = returns.drop(columns="cash").sub(cash_return(raw["^IRX"]), axis=0)
+
+    W = split_matrix(cfg["blocks"])
+    fred, fred_dates = latest_fred(cfg["cma"]["conditional"]["fred"])
+    eq_tickers = {a["id"]: a["ticker"] for a in uni["assets"] if a["id"] in ("us_eq", "eu_eq", "jp_eq", "em_eq")}
+    pe = yahoo_trailing_pe(eq_tickers)
+    cma, cov, info = build_cma(excess, cfg["cma"], W, fred, fred_dates, pe)
+    cov_full = cov.reindex(index=list(cov.index) + ["cash"], columns=list(cov.index) + ["cash"]).fillna(0.0)
+    cash = info["cash_rate"]
+
+    weights, blocks, stats, shares, divs, binding = {}, {}, [], [], [], {}
+    for p, prof in cfg["profiles"].items():
+        res = build_saa(prof, W, cov_full, cma["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
+        weights[(p, "Reference")], weights[(p, "SAA")] = res.reference_assets, res.assets
+        blocks[(p, "Reference")], blocks[(p, "SAA")] = res.reference_blocks, res.blocks
+        stats.append(res.stats.assign(profile=p))
+        shares.append(res.risk_shares.assign(profile=p))
+        divs.append(res.diversifiers.assign(profile=p))
+        binding[p] = {"binding": res.binding, "iterations": res.iterations, "limits": res.limits}
+        print(f"{p:13s} SAA vs ref: exp. return {res.stats.loc['Expected return', 'SAA']:.2f}% vs "
+              f"{res.stats.loc['Expected return', 'Reference']:.2f}%, vol {res.stats.loc['Volatility', 'SAA']:.2f}%, "
+              f"Sharpe {res.stats.loc['Sharpe', 'SAA']:.2f} vs {res.stats.loc['Sharpe', 'Reference']:.2f}")
+
+    sd = np.sqrt(np.diag(cov))
+    corr = pd.DataFrame(cov.values / np.outer(sd, sd), index=cov.index, columns=cov.index)
+    OUT.mkdir(parents=True, exist_ok=True)
+    cma.to_csv(OUT / "cma.csv")
+    corr.to_csv(OUT / "correlations.csv")
+    W.to_csv(OUT / "block_splits.csv")
+    pd.DataFrame(weights).to_csv(OUT / "asset_weights.csv")
+    pd.DataFrame(blocks).to_csv(OUT / "block_weights.csv")
+    pd.concat(stats).rename_axis("metric").to_csv(OUT / "stats.csv")
+    pd.concat(shares).rename_axis("block").to_csv(OUT / "risk_shares.csv")
+    pd.concat(divs).rename_axis("block").to_csv(OUT / "diversifiers.csv")
+    block_correlations(corr, cfg["blocks"]).to_csv(OUT / "block_correlations.csv")
+    window = excess.dropna().iloc[-cfg["cma"]["covariance"]["window_months"]:]
+    meta = {
+        "as_of": max(fred_dates.values()),
+        "cov_window": f"{window.index[0]:%Y-%m} to {window.index[-1]:%Y-%m}",
+        "cash_rate": cash, "delta": info["delta"], "market_vol": info["market_vol"] * 100,
+        "market_sharpe": cfg["cma"]["equilibrium"]["market_sharpe"],
+        "blend_equilibrium_weight": info["blend_equilibrium_weight"],
+        "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
+    }
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
+    print(cma[["equilibrium", "conditional", "blended", "volatility"]].round(2).to_string())
+    print(json.dumps(binding, indent=1))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--refresh", action="store_true", help="ignore cache and re-download data")
+    main(ap.parse_args().refresh)

@@ -1,0 +1,94 @@
+{
+  "as_of": "2026-10-31",
+  "cov_window": "2016-11 to 2026-10",
+  "cash_rate": 4.56,
+  "delta": 3.340483532606231,
+  "market_vol": 8.98073578485631,
+  "market_sharpe": 0.3,
+  "blend_equilibrium_weight": 0.5,
+  "binding": {
+    "conservative": {
+      "binding": [
+        "Gold: risk budget (7% of risk)",
+        "Commodities: risk budget (3% of risk)",
+        "Diversifiers: total risk budget (10%)",
+        "Government Bonds: minimum (55%)",
+        "Volatility = reference portfolio volatility"
+      ],
+      "iterations": 4,
+      "limits": {
+        "equities": [
+          0.15,
+          0.44999999999999996
+        ],
+        "govt_bonds": [
+          0.5499999999999999,
+          0.85
+        ],
+        "credit": [
+          0.0,
+          0.2
+        ],
+        "cash": [
+          0.0,
+          0.05
+        ]
+      }
+    },
+    "balanced": {
+      "binding": [
+        "Gold: weight cap (10%)",
+        "Commodities: risk budget (3% of risk)",
+        "Government Bonds: minimum (25%)",
+        "Volatility = reference portfolio volatility"
+      ],
+      "iterations": 4,
+      "limits": {
+        "equities": [
+          0.44999999999999996,
+          0.75
+        ],
+        "govt_bonds": [
+          0.25,
+          0.55
+        ],
+        "credit": [
+          0.0,
+          0.2
+        ],
+        "cash": [
+          0.0,
+          0.05
+        ]
+      }
+    },
+    "growth": {
+      "binding": [
+        "Gold: weight cap (10%)",
+        "Commodities: weight cap (5%)",
+        "Government Bonds: minimum (5%)",
+        "Volatility = reference portfolio volatility"
+      ],
+      "iterations": 3,
+      "limits": {
+        "equities": [
+          0.65,
+          0.9500000000000001
+        ],
+        "govt_bonds": [
+          0.05000000000000002,
+          0.35
+        ],
+        "credit": [
+          0.0,
+          0.2
+        ],
+        "cash": [
+          0.0,
+          0.05
+        ]
+      }
+    }
+  },
+  "generated": "2026-11-22 21:24"
+}

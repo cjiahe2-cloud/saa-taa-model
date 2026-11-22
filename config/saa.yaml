@@ -1,0 +1,118 @@
+# Phase 1 — Strategic Asset Allocation settings (see SPEC.md, "Phase 1").
+# Every manual number carries a source. Values marked `verify: true` are estimates to check before relying on them.
+
+as_of_note: "Market-cap splits are approximate public figures rounded for readability (late 2026)."
+
+# ---------------------------------------------------------------------------------------------
+# Step 1 — Reference portfolios: equities + government bonds only, matched to risk tolerance
+# ---------------------------------------------------------------------------------------------
+profiles:
+  conservative: {equities: 0.30, govt_bonds: 0.70}
+  balanced:     {equities: 0.60, govt_bonds: 0.40}
+  growth:       {equities: 0.80, govt_bonds: 0.20}
+
+# ---------------------------------------------------------------------------------------------
+# Step 2 / Stage 1 — Building blocks and within-block market-cap splits
+#   split:      approximate market-cap weight inside the block (renormalised to the assets we hold)
+#   adjustment: optional multiplier for liquidity / qualitative views / client preferences (1.0 = none)
+# ---------------------------------------------------------------------------------------------
+blocks:
+  equities:
+    name: Equities
+    role: core
+    source: "Approx. MSCI ACWI IMI regional weights; US REITs ~3% of global equity (rounded, verify)"
+    assets:
+      us_eq: {split: 0.62}
+      eu_eq: {split: 0.16}
+      jp_eq: {split: 0.06}
+      em_eq: {split: 0.13}
+      reits: {split: 0.03}
+  govt_bonds:
+    name: Government Bonds
+    role: core
+    source: "Approx. global government bond market: US Treasuries ~half (split by maturity), ex-US hedged ~40%, TIPS ~10% (rounded, verify)"
+    assets:
+      ust_short: {split: 0.20}
+      ust_int:   {split: 0.20}
+      ust_long:  {split: 0.10}
+      glb_agg:   {split: 0.40}
+      tips:      {split: 0.10}
+  credit:
+    name: Credit
+    role: core
+    source: "Approx. USD credit market size: IG ~70%, HY ~15%, EM USD debt ~15% (rounded, verify)"
+    assets:
+      ig:  {split: 0.70}
+      hy:  {split: 0.15}
+      emd: {split: 0.15}
+  gold:
+    name: Gold
+    role: diversifier
+    assets: {gold: {split: 1.0}}
+  commodities:
+    name: Commodities
+    role: diversifier
+    assets: {commod: {split: 1.0}}
+  cash:
+    name: Cash
+    role: core
+    assets: {cash: {split: 1.0}}
+
+# ---------------------------------------------------------------------------------------------
+# Step 3 — Capital market assumptions
+# ---------------------------------------------------------------------------------------------
+cma:
+  blend_equilibrium_weight: 0.5      # expected return = w * equilibrium + (1 - w) * conditional
+  equilibrium_only: [gold, commod]   # no valuation anchor (no income) -> rely on equilibrium return alone
+  covariance:
+    window_months: 120               # last 10 years of monthly excess returns
+    shrinkage: ledoit_wolf
+  equilibrium:
+    market_sharpe: 0.30              # assumed Sharpe ratio of the global market portfolio -> sets risk aversion
+    market_block_weights:            # approximate investable global market portfolio (verify)
+      equities: 0.50
+      govt_bonds: 0.33
+      credit: 0.17
+      gold: 0.0                      # diversifiers excluded from the market portfolio; their equilibrium return
+      commodities: 0.0               # still follows from their covariance with it
+      cash: 0.0
+  conditional:
+    # Automatic inputs (FRED series ids); latest month-end value is used.
+    fred:
+      cash_rate: DGS2                # average short rate over the horizon
+      ust_2y: DGS2
+      ust_5y: DGS5
+      ust_10y: DGS10
+      ust_30y: DGS30
+      real_10y: DFII10
+      breakeven_10y: T10YIE
+      ig_yield: BAMLC0A0CMEY         # ICE BofA US Corporate effective yield
+      hy_yield: BAMLH0A0HYM2EY       # ICE BofA US High Yield effective yield
+      em_yield: BAMLEMCBPIEY         # ICE BofA EM Corporate Plus effective yield (proxy for EM USD debt)
+    credit_losses:                   # expected annual default/downgrade losses (long-run assumptions)
+      ig: 0.20
+      hy: 2.00
+      emd: 1.00
+    reits:
+      real_growth: 0.5               # % per year, on top of inflation
+    # Manual inputs. Yahoo trailing P/E is used for equities when available; anything listed here overrides it.
+    manual:
+      glb_agg_hedged_yield: {value: 4.50, source: "Estimate: ex-US aggregate yield + USD hedge carry", verify: true}
+      reits_dividend_yield: {value: 3.6, source: "Yahoo VNQ yield (Nov 2026)", verify: true}
+      equity_pe_override: {}         # e.g. {us_eq: 22.0}; empty = use Yahoo trailing P/E
+
+# ---------------------------------------------------------------------------------------------
+# Step 4 / Stage 2 — Optimisation across blocks
+# ---------------------------------------------------------------------------------------------
+stage2:
+  block_limits:                      # per core block: [min, max] weight, or {band: x} = reference weight +/- x
+    equities:   {band: 0.15}         # keeps the SAA anchored to the reference portfolio (doc: start from reference)
+    govt_bonds: {band: 0.15, floor: 0.05}
+    credit:     [0.00, 0.20]
+    cash:       [0.00, 0.05]
+  diversifiers:                      # "maximise inclusion within a risk budget" (doc §2.6)
+    total_risk_budget: 0.10
+    gold:        {risk_budget: 0.07, max_weight: 0.10}
+    commodities: {risk_budget: 0.03, max_weight: 0.05}
+  max_iterations: 50
+  tolerance: 1.0e-5

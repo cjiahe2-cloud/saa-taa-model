@@ -1,0 +1,180 @@
+"""Two-stage hierarchical SAA (doc §2.2 and §2.6).
+
+Stage 1: fixed within-block splits (market-cap, adjustable)  ->  each block is one building block.
+Stage 2: diversifying alternatives sized by "maximise inclusion within a risk budget";
+         core blocks by mean-variance at the reference portfolio's volatility. Iterate to convergence.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+
+@dataclass
+class SAAResult:
+    blocks: pd.Series                 # block weights
+    assets: pd.Series                 # asset weights = W @ blocks
+    reference_blocks: pd.Series
+    reference_assets: pd.Series
+    stats: pd.DataFrame               # Reference vs SAA: exp. return, vol, Sharpe, ...
+    risk_shares: pd.DataFrame         # block share of total variance, Reference vs SAA
+    diversifiers: pd.DataFrame        # weight, cap, risk share, budget
+    binding: list = field(default_factory=list)
+    limits: dict = field(default_factory=dict)
+    iterations: int = 0
+
+
+def block_inputs(W: pd.DataFrame, cov: pd.DataFrame, mu_excess: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+    """Block covariance (W' S W) and block expected excess return (W' mu). Cash has zero risk/excess."""
+    Wa = W.reindex(cov.index).fillna(0.0)
+    Sb = Wa.T @ cov @ Wa
+    mub = Wa.T @ mu_excess.reindex(cov.index).fillna(0.0)
+    return Sb, mub
+
+
+def risk_shares(w: pd.Series, Sb: pd.DataFrame) -> pd.Series:
+    v = float(w @ Sb @ w)
+    return w * (Sb @ w) / v if v > 0 else w * 0
+
+
+def _stats(w: pd.Series, Sb: pd.DataFrame, mub: pd.Series, cash: float) -> dict:
+    vol = float(np.sqrt(w @ Sb @ w))
+    ex = float(w @ mub)                     # percent
+    return {"Expected return": cash + ex, "Expected excess return": ex, "Volatility": vol * 100,
+            "Sharpe": ex / (vol * 100) if vol > 0 else np.nan}
+
+
+def _size_diversifiers(core_mix: pd.Series, Sb, div_cfg: dict, div_ids: list[str]) -> pd.Series:
+    """Largest diversifier weights whose risk shares stay within budgets and caps (core mix held fixed)."""
+    caps = np.array([div_cfg[b]["max_weight"] for b in div_ids])
+    budgets = np.array([div_cfg[b]["risk_budget"] for b in div_ids])
+    total_budget = div_cfg["total_risk_budget"]
+
+    def port(d):
+        w = core_mix * (1 - d.sum())
+        for i, b in enumerate(div_ids):
+            w[b] = d[i]
+        return w
+
+    def shares(d):
+        return risk_shares(port(d), Sb)[div_ids].values
+
+    cons = [{"type": "ineq", "fun": lambda d: budgets - shares(d)},
+            {"type": "ineq", "fun": lambda d: total_budget - shares(d).sum()}]
+    res = minimize(lambda d: -d.sum(), np.full(len(div_ids), 0.01), bounds=[(0, c) for c in caps],
+                   constraints=cons, method="SLSQP", options={"ftol": 1e-12, "maxiter": 300})
+    return pd.Series(np.clip(res.x, 0, caps), index=div_ids)
+
+
+def _core_mvo(d: pd.Series, Sb, mub, target_var: float, limits: dict, core_ids: list[str]) -> pd.Series:
+    """Max expected excess return over core blocks with diversifiers fixed; total variance <= target."""
+    blocks = list(Sb.index)
+    budget = 1 - d.sum()
+
+    def full(x):
+        w = pd.Series(0.0, index=blocks)
+        w[core_ids] = x
+        w[d.index] = d.values
+        return w
+
+    scale = 1e4 / target_var            # variance constraint in comparable units to the objective
+    cons = [{"type": "eq", "fun": lambda x: x.sum() - budget},
+            {"type": "ineq", "fun": lambda x: scale * (target_var - float(full(x) @ Sb @ full(x)))}]
+    bounds = [tuple(limits.get(b, [0, 1])) for b in core_ids]
+    m = mub[core_ids].values
+
+    def feasible(x):
+        return (abs(x.sum() - budget) < 1e-6 and float(full(x) @ Sb @ full(x)) <= target_var * (1 + 1e-6)
+                and all(lo - 1e-8 <= v <= hi + 1e-8 for v, (lo, hi) in zip(x, bounds)))
+
+    # several starting points: equal split, lowest-risk corner, and the previous core mix shape
+    starts = [np.array([max(lo, min(hi, budget / len(core_ids))) for lo, hi in bounds])]
+    var_order = np.argsort(np.diag(Sb.loc[core_ids, core_ids].values))
+    x = np.array([lo for lo, _ in bounds], float)
+    for i in var_order:                 # fill lowest-variance blocks first
+        x[i] = min(bounds[i][1], x[i] + max(0.0, budget - x.sum()))
+    starts.append(x)
+    best = None
+    for x0 in starts:
+        res = minimize(lambda x: -m @ x, x0, bounds=bounds, constraints=cons, method="SLSQP",
+                       options={"ftol": 1e-12, "maxiter": 1000})
+        if feasible(res.x) and (best is None or m @ res.x > m @ best):
+            best = res.x
+    if best is None:
+        raise RuntimeError("Core mean-variance found no feasible solution: check block limits vs risk target.")
+    return pd.Series(best, index=core_ids)
+
+
+def resolve_limits(limits_cfg: dict, ref: pd.Series) -> dict:
+    """Turn {band: x, floor: f} entries into [max(floor, ref - x), ref + x]; lists pass through."""
+    out = {}
+    for b, spec in limits_cfg.items():
+        if isinstance(spec, dict):
+            lo = max(spec.get("floor", 0.0), ref.get(b, 0.0) - spec["band"])
+            out[b] = [lo, min(1.0, ref.get(b, 0.0) + spec["band"])]
+        else:
+            out[b] = list(spec)
+    return out
+
+
+def build_saa(profile: dict, W: pd.DataFrame, cov: pd.DataFrame, mu_excess: pd.Series, cash: float,
+              blocks_cfg: dict, stage2: dict) -> SAAResult:
+    Sb, mub = block_inputs(W, cov, mu_excess)
+    blocks = list(Sb.index)
+    div_ids = [b for b in blocks if blocks_cfg[b]["role"] == "diversifier"]
+    core_ids = [b for b in blocks if b not in div_ids]
+
+    ref = pd.Series(0.0, index=blocks)
+    for b, v in profile.items():
+        ref[b] = v
+    stage2 = {**stage2, "block_limits": resolve_limits(stage2["block_limits"], ref)}
+    target_var = float(ref @ Sb @ ref)
+
+    core_mix = ref[core_ids] / ref[core_ids].sum()
+    w = ref.copy()
+    it = 0
+    for it in range(1, stage2["max_iterations"] + 1):
+        d = _size_diversifiers(core_mix.reindex(blocks).fillna(0.0), Sb, stage2["diversifiers"], div_ids)
+        x = _core_mvo(d, Sb, mub, target_var, stage2["block_limits"], core_ids)
+        new = pd.Series(0.0, index=blocks)
+        new[core_ids], new[div_ids] = x.values, d.values
+        done = float(np.abs(new - w).max()) < stage2["tolerance"]
+        w, core_mix = new, x / x.sum()
+        if done:
+            break
+
+    # Reporting
+    stats = pd.DataFrame({"Reference": _stats(ref, Sb, mub, cash), "SAA": _stats(w, Sb, mub, cash)})
+    rs = pd.DataFrame({"Reference": risk_shares(ref, Sb), "SAA": risk_shares(w, Sb)})
+    stats.loc["Diversifier share of risk"] = [rs.loc[div_ids, "Reference"].sum() * 100,
+                                              rs.loc[div_ids, "SAA"].sum() * 100]
+    div = pd.DataFrame({
+        "weight": w[div_ids],
+        "max_weight": [stage2["diversifiers"][b]["max_weight"] for b in div_ids],
+        "risk_share": rs.loc[div_ids, "SAA"],
+        "risk_budget": [stage2["diversifiers"][b]["risk_budget"] for b in div_ids],
+    })
+    binding = []
+    for b in div_ids:
+        r = div.loc[b]
+        if r["weight"] >= r["max_weight"] - 1e-4:
+            binding.append(f"{blocks_cfg[b]['name']}: weight cap ({r['max_weight']:.0%})")
+        if r["risk_share"] >= r["risk_budget"] - 1e-4:
+            binding.append(f"{blocks_cfg[b]['name']}: risk budget ({r['risk_budget']:.0%} of risk)")
+    if div["risk_share"].sum() >= stage2["diversifiers"]["total_risk_budget"] - 1e-4:
+        binding.append(f"Diversifiers: total risk budget ({stage2['diversifiers']['total_risk_budget']:.0%})")
+    for b in core_ids:
+        lo, hi = stage2["block_limits"].get(b, [0, 1])
+        if w[b] <= lo + 1e-4 and lo > 0 or w[b] >= hi - 1e-4:
+            binding.append(f"{blocks_cfg[b]['name']}: {'minimum' if w[b] <= lo + 1e-4 else 'maximum'} "
+                           f"({lo if w[b] <= lo + 1e-4 else hi:.0%})")
+    if float(w @ Sb @ w) >= target_var * (1 - 1e-4):
+        binding.append("Volatility = reference portfolio volatility")
+
+    Wa = W.reindex(columns=blocks).fillna(0.0)
+    return SAAResult(blocks=w, assets=Wa @ w, reference_blocks=ref, reference_assets=Wa @ ref,
+                     stats=stats, risk_shares=rs, diversifiers=div, binding=binding, iterations=it,
+                     limits=stage2["block_limits"])

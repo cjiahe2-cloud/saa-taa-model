@@ -1,71 +1,117 @@
-# Factor-Based Multi-Asset Allocation Model — Design Spec
+# Multi-Asset Allocation Model — Design Spec
 
-*Status: agreed design, v0.1 (2026-11-21). Source inspiration: `Multi-Asset_Summary.docx` (sections 2.2–2.9).*
+*Status: v0.2 (2026-11-22). Source framework: `Multi-Asset_Summary.docx` (local only, not published), sections 2.2–2.9.*
 
 ## Objective
-A working, tangible asset-allocation model for an asset-manager audience: a **Global Multi-Asset Balanced Strategy (USD)**
-run like a real model portfolio — benchmark, house views, live weights, track record — with a **factor-based** core
-and standard mean-variance as the comparison. Output = interactive dashboard + monthly factsheet + clean repo.
-Not an academic paper. No insurance liabilities / capital charges (separate project).
+A working, tangible asset-allocation model for an asset-manager audience: a **Global Multi-Asset Strategy (USD)**
+built the way the source framework describes — SAA first, then TAA, with factor-based analysis of correlations
+and diversification. Output = interactive dashboard + clean repo. Not an academic paper; no insurance ALM.
 
-## Factor model (two layers)
-**Macro layer (from the doc, §2.3)** — investable factor-mimicking portfolios built from market variables:
+## Phases
+| Phase | Scope | Status |
+|---|---|---|
+| **1. SAA** | Reference portfolio → expanded universe → CMAs → 2-stage hierarchical optimisation | **in progress** |
+| 2. TAA | Momentum, carry, value signals + macro and risk-sentiment; risk budgeting; discretionary overlay | later |
+| 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness) explaining correlations; crisis correlations; backtest | later (factor code prototyped in `src/saataa/factors`) |
+| 4. Implementation & monitoring | Trade list, rebalancing, attribution, reporting | later |
 
-| Factor | Initial construction (to validate in Phase 1) |
-|---|---|
-| Growth | Global equity excess return (credit-spread change as secondary input) |
-| Duration | Duration-matched US Treasury excess return |
-| Inflation | TIPS minus nominal Treasuries (breakeven) blended with commodities |
-| Defensiveness | Safe-haven basket (gold, JPY, CHF, USD), orthogonalised to growth |
+---
 
-**Style layer (in-house, cross-asset)** — long-short across the universe (equity indices, bond markets, commodities, FX proxies):
-Value, Momentum, Carry (+ optional Defensive/low-risk).
+## Phase 1 — Strategic Asset Allocation (doc §2.2)
 
-Assets map to factors via rolling (EWMA-weighted) regressions → betas **B**; covariance **Σ = B Σf Bᵀ + D**.
+### Step 1. Reference portfolio (2 blocks only)
+Equities + government bonds, matched to risk tolerance. Each block uses its own Stage-1 market-cap split, so the
+reference and the SAA are built from the same building blocks.
 
-## SAA — factor-space optimisation
-1. Compute factor exposures of the reference portfolio per profile (Conservative 30/70, Balanced 60/40, Growth 80/20).
-2. Set target exposures: **keep total risk / growth exposure, rediversify** across duration, inflation, defensiveness and style premia.
-3. Solve for long-only ETF weights that hit the targets at lowest idiosyncratic risk and cost (weight bounds, cluster limits).
-4. Comparison set: asset-level mean-variance (with CMAs), HRP / hierarchical 2-stage MVO (§2.2), and the 60/40 reference.
-5. CMAs: equilibrium (reverse-optimised) blended with building-block forecasts; factor premia derived from these.
+| Profile | Equities | Government bonds |
+|---|---|---|
+| Conservative | 30% | 70% |
+| Balanced | 60% | 40% |
+| Growth | 80% | 20% |
 
-## TAA — factor views → asset tilts
-- Signals: momentum, carry, value, macro composite (~8 FRED indicators: growth, policy, inflation, credit), risk/sentiment.
-- Signals produce **views on factors**, weighted by rolling information coefficient (IC); size via risk budgeting.
-- Views translated to asset tilts that minimise tracking error to the desired factor tilt, within a TE budget vs SAA.
-- Discretionary overlay: `config/views.yaml`, tracked and attributed separately.
-- Attribution reported by factor (SAA vs TAA vs overlay vs implementation).
+The reference portfolio's volatility sets the **risk target** for the diversified SAA.
 
-## Instruments
-- Core: long-only ETFs. Overlay: futures-style sleeve (ETF return − cash) allowing modest shorts/leverage for TAA and
-  style factors, within gross/net and TE limits.
+### Step 2. Expanded universe and building blocks
+Grouping follows "do not mix highly correlated asset classes": each block holds assets that move together
+(average within-block correlation, monthly excess returns over the last 10 years: equities 0.67,
+government bonds 0.72, credit 0.77; between blocks mostly 0.2–0.65).
 
-## Universe (~18) & data
-Equities: US, Europe, Japan, EM, Asia ex-Japan · Bonds: UST short & long, global agg, TIPS, IG, HY, EM debt ·
-Real/diversifiers: gold, broad commodities, global REITs · Cash.
-History: **ETF prices spliced with free index proxies** (FRED yields → bond returns, Ken French equity data, gold/commodity series)
-back to ~1990s. Sources: yfinance, FRED/ALFRED, Ken French library.
+| Block | Assets (ETF) | Role in Stage 2 |
+|---|---|---|
+| Equities | US (SPY), Europe (VGK), Japan (EWJ), EM (EEM), US REITs (VNQ) | Mean-variance |
+| Government bonds | UST 1-3Y (SHY), 7-10Y (IEF), 20Y+ (TLT), Global ex-US hedged (BNDX), TIPS (TIP) | Mean-variance |
+| Credit | USD IG (LQD), USD HY (HYG), EM debt (EMB) | Mean-variance |
+| Gold | GLD | Diversifying alternative — risk budget |
+| Commodities | DBC | Diversifying alternative — risk budget |
+| Cash | BIL | Mean-variance (capped) |
+
+Design decisions (agreed 2026-11-22):
+- REITs sit in equities (correlation with US equities 0.71); TIPS sit in government bonds (0.74).
+- Asia ex-Japan (AAXJ) dropped: 0.97 correlated with EM and largely contained in it (would double-count market cap).
+- Gold and commodities are not grouped: they are uncorrelated with each other (0.12) and treated as
+  *diversifying alternatives* (doc §2.6).
+
+### Step 3. Capital market assumptions (unconditional + conditional)
+Long-term (~10-year) expected returns in USD, per asset. Inputs in `config/saa.yaml`; every input carries a source.
+
+- **Unconditional (equilibrium):** reverse optimisation, π = δ Σ w<sub>mkt</sub>, where w<sub>mkt</sub> is an
+  approximate global market portfolio of the blocks and δ is set by an assumed market Sharpe ratio.
+- **Conditional (building blocks from current valuations):**
+  | Asset type | Conditional expected return |
+  |---|---|
+  | Treasuries | Current yield at matching maturity (FRED) |
+  | TIPS | 10Y real yield + 10Y breakeven inflation (FRED) |
+  | IG / HY / EM credit | Effective yield (ICE BofA via FRED) − expected credit losses |
+  | Global ex-US hedged | Manual input (hedged yield), flagged for verification |
+  | Equities | Earnings yield (1 / trailing P/E) + expected inflation; Yahoo values with manual override |
+  | REITs | Dividend yield + inflation + real growth |
+  | Cash | 2Y Treasury yield as the average short rate over the horizon |
+  | Gold / commodities | No valuation anchor: conditional shown for reference (inflation / cash), blended = equilibrium only |
+- **Blend:** expected return = w × equilibrium + (1 − w) × conditional (default w = 0.5).
+- **Risk:** monthly excess returns over the last 10 years; Ledoit-Wolf shrinkage applied to the *correlation*
+  matrix, then each asset's own volatility restored (shrinking raw covariance distorts low-volatility assets).
+
+### Step 4. Two-stage hierarchical optimisation
+**Stage 1 — within blocks:** market-cap splits (approximate public figures, documented with source/date),
+adjustable for liquidity, qualitative views or client preferences via config overrides.
+
+**Stage 2 — across blocks:**
+1. *Diversifying alternatives* (gold, commodities): **maximise inclusion within a risk budget** (doc §2.6) —
+   the largest weights such that each one's share of total portfolio risk stays within its budget and its weight
+   within its cap. Default: total diversifier risk budget 10% (gold 7%, commodities 3%); caps gold 10%,
+   commodities 5%. No return forecast is used for sizing.
+2. *Core blocks* (equities, government bonds, credit, cash): **mean-variance** — maximise expected return subject
+   to total portfolio volatility ≤ reference volatility, with block limits that keep the SAA anchored to the
+   reference: equities and government bonds within ±15pp of the reference (bonds at least 5%), credit ≤ 20%,
+   cash ≤ 5%.
+3. Iterate 1–2 until weights converge (diversifier risk shares depend on the core mix).
+
+**Final asset weight = block weight × within-block split.**
+
+### Outputs (dashboard, Phase 1)
+1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; block and asset weights;
+   diversifier risk share vs budget; which constraints bind.
+2. **CMAs:** per-asset equilibrium, conditional and blended returns, volatility, inputs and their sources
+   (auto from FRED / auto from Yahoo / manual — verify).
+3. **Building blocks:** Stage-1 splits and the within/between-block correlations that justify the grouping.
+
+No backtest and no factor pages in Phase 1 (they return in Phase 3).
+
+### Decisions made during the build (2026-11-22)
+- **Gold/commodities use equilibrium returns only.** Their first conditional estimate (inflation for gold) sat
+  below cash, making them a guaranteed drag; with no valuation anchor, equilibrium is the principled input.
+- **Relative block limits (±15pp).** With absolute limits, mean-variance cut Balanced government bonds from 40%
+  to 13% and held 10% cash (bonds yield about the same as cash today) — no longer anchored to the reference.
+- **Correlation shrinkage** instead of covariance shrinkage (see Step 3).
+- **Finding:** the expanded universe adds little *expected* return (+0.0–0.1pp) because equilibrium-anchored
+  CMAs make the market mix near-optimal by construction; the SAA's benefit is how risk is spread
+  (e.g. Balanced: equity share of risk 89% → 84%, diversifiers ~10%).
+
+---
 
 ## Discipline
-Walk-forward only; data release lags and point-in-time macro (ALFRED); after-cost results; turnover reported; "what didn't work" kept.
-
-## Dashboard pages
-1. Current Allocation (SAA + TAA = final, with per-tilt rationale in factor terms)
-2. Factor Lab (factor returns, asset betas, target vs achieved exposures, clustering)
-3. SAA Lab (CMAs, factor-space vs MVO vs HRP vs 60/40, efficient frontier, profiles)
-4. Signals (factor-view heatmap, rolling IC, macro composite)
-5. Risk & Diversification (factor risk contributions, conditional correlations, crisis replays 2000-02 / 2008 / 2020 / 2022)
-6. Performance (walk-forward backtest, factor attribution, Sharpe / IR / Sortino / Omega, drawdowns, costs)
-7. Implementation (trade list, costs, rebalance bands, TE usage)
-
-## Build sequence
-1. Thin end-to-end slice: data + backfill, 4 macro factors, betas, simple factor-space SAA vs MVO, backtest, 2-page dashboard
-2. Full SAA: profiles, CMAs, HRP/hierarchical comparison
-3. Style factors + full TAA (signals → factor views → tilts, IC, risk budget)
-4. Risk analytics: conditional correlations, stress/crisis replays
-5. Implementation page, factsheet PDF, deployment
-6. Optional: hedging comparison, de-smoothed private assets
+Public data only; every manual input documented with source and date; results labelled hypothetical;
+no employer information.
 
 ## Stack
-Python · pandas/numpy · cvxpy · scikit-learn/scipy · statsmodels · Streamlit · pytest
+Python · pandas/numpy · scipy · scikit-learn · Streamlit · Plotly · pytest

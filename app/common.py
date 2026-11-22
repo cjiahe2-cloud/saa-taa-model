@@ -10,11 +10,11 @@ import streamlit as st
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "output"
+OUT = ROOT / "data" / "output" / "saa"
 
 DISCLAIMER = (
     "Hypothetical model for educational and research purposes only. Not investment advice or a recommendation. "
-    "Backtested results are simulated, use proxy data before ETF inception, and do not represent actual trading. "
+    "Expected returns are model assumptions, not forecasts of actual results. "
     "Personal project using public data only; views are not those of any employer."
 )
 
@@ -32,10 +32,8 @@ PALETTE = {
     },
 }
 
-STRATEGIES = ["Reference", "Factor SAA", "Mean-Variance"]
-FACTORS = ["growth", "duration", "inflation", "defensiveness"]
-ASSET_CLASSES = ["Equity", "Govt Bonds", "Inflation-Linked", "Credit", "Real Assets", "Cash"]
 PROFILES = ["conservative", "balanced", "growth"]
+PORTFOLIOS = ["Reference", "SAA"]
 
 
 def mode() -> str:
@@ -55,12 +53,11 @@ def color_map(keys: list[str]) -> dict:
     return {k: cat[i] for i, k in enumerate(keys)}
 
 
-def style(fig: go.Figure, height: int = 380, title: str | None = None, yfmt: str | None = None) -> go.Figure:
+def style(fig: go.Figure, height: int = 380, yfmt: str | None = None) -> go.Figure:
     p = pal()
     fig.update_layout(
-        height=height, title=dict(text=title, font=dict(size=15, color=p["text"])) if title else None,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=p["muted"], size=12), margin=dict(l=10, r=10, t=40 if title else 10, b=10),
+        height=height, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=p["muted"], size=12), margin=dict(l=10, r=10, t=10, b=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color=p["text"])),
         hoverlabel=dict(font_size=12), bargap=0.25, bargroupgap=0.08,
     )
@@ -70,50 +67,54 @@ def style(fig: go.Figure, height: int = 380, title: str | None = None, yfmt: str
 
 
 @st.cache_data(show_spinner=False)
-def load():
+def _load(stamp: float):
     rd = lambda f, **k: pd.read_csv(OUT / f, **k)  # noqa: E731
     uni = yaml.safe_load(open(ROOT / "config" / "universe.yaml", encoding="utf-8"))
-    cfg = yaml.safe_load(open(ROOT / "config" / "model.yaml", encoding="utf-8"))
-    assets = pd.DataFrame(uni["assets"]).set_index("id")
+    cfg = yaml.safe_load(open(ROOT / "config" / "saa.yaml", encoding="utf-8"))
+    names = {a["id"]: a["name"] for a in uni["assets"]}
+    tickers = {a["id"]: a["ticker"] for a in uni["assets"]}
+    block_of = {a: b for b, spec in cfg["blocks"].items() for a in spec["assets"]}
+    block_names = {b: spec["name"] for b, spec in cfg["blocks"].items()}
+    assets = pd.DataFrame({"name": names, "ticker": tickers}).loc[list(block_of)]
+    assets["block"] = assets.index.map(block_of)
+    assets["block_name"] = assets["block"].map(block_names)
     return {
-        "meta": json.loads((OUT / "meta.json").read_text()),
-        "assets": assets[["ticker", "name", "asset_class"]],
         "cfg": cfg,
-        "returns": rd("asset_returns.csv", index_col=0, parse_dates=True),
-        "source": rd("asset_source.csv", index_col=0, parse_dates=True),
-        "factors": rd("factors.csv", index_col=0, parse_dates=True),
-        "bt": rd("backtest_returns.csv", header=[0, 1], index_col=0, parse_dates=True),
-        "bt_weights": rd("backtest_weights.csv", parse_dates=["date"]),
-        "bt_expo": rd("backtest_exposures.csv", parse_dates=["date"]),
-        "metrics": rd("metrics.csv"),
-        "crises": rd("crisis_returns.csv", index_col=0),
-        "betas": rd("latest_betas.csv", index_col=0),
-        "fcov": rd("latest_factor_cov.csv", index_col=0),
-        "cur_w": rd("current_weights.csv", header=[0, 1], index_col=0),
-        "cur_expo": rd("current_exposures.csv", index_col=0),
-        "cur_rc": rd("current_risk_contrib.csv", header=[0, 1], index_col=0),
+        "meta": json.loads((OUT / "meta.json").read_text()),
+        "assets": assets,
+        "block_names": block_names,
+        "blocks_order": list(cfg["blocks"]),
+        "cma": rd("cma.csv", index_col=0),
+        "corr": rd("correlations.csv", index_col=0),
+        "splits": rd("block_splits.csv", index_col=0),
+        "w": rd("asset_weights.csv", header=[0, 1], index_col=0),
+        "bw": rd("block_weights.csv", header=[0, 1], index_col=0),
+        "stats": rd("stats.csv", index_col=0),
+        "rs": rd("risk_shares.csv", index_col=0),
+        "div": rd("diversifiers.csv", index_col=0),
+        "block_corr": rd("block_correlations.csv", index_col=0),
     }
 
 
+def load():
+    """Cached by the pipeline's output timestamp, so a pipeline rerun shows up without restarting the app."""
+    return _load((OUT / "meta.json").stat().st_mtime)
+
+
 def header(title: str, subtitle: str) -> dict:
-    st.set_page_config(page_title="Factor SAA Model", layout="wide")
+    st.set_page_config(page_title="Multi-Asset SAA Model", layout="wide")
     d = load()
     st.title(title)
     st.caption(subtitle)
     with st.sidebar:
         profile = st.radio("Risk profile", PROFILES, index=1, format_func=str.title, key="profile")
         prof = d["cfg"]["profiles"][profile]
-        st.caption(f"Reference portfolio: {prof['equity']:.0%} global equities / "
-                   f"{1 - prof['equity']:.0%} US Treasuries 7-10Y")
+        st.caption(f"Reference portfolio: {prof['equities']:.0%} equities / {prof['govt_bonds']:.0%} "
+                   "government bonds")
         st.divider()
-        st.caption(f"Data as of **{d['meta']['as_of']}** · backtest from {d['meta']['backtest_start'][:7]}")
-        if not d["meta"].get("fred"):
-            st.caption("FRED data not connected: long FX and credit backfills unavailable, sample starts later.")
+        st.caption(f"Market data as of **{d['meta']['as_of']}** · risk estimated on "
+                   f"{d['meta']['cov_window']}")
         st.divider()
         st.caption(DISCLAIMER)
     d["profile"] = profile
     return d
-
-
-def label(x: str) -> str:
-    return x.replace("_", " ").title() if x.islower() else x
