@@ -1,0 +1,42 @@
+# Model settings. Everything the pipeline does is driven from here.
+
+estimation:
+  window_months: 120      # look-back for factor betas / covariance
+  halflife_months: 36     # EWMA half-life (recent data weighted more)
+  min_obs: 36             # an asset needs this many months to enter the model
+
+factors:
+  macro: [growth, duration, inflation, defensiveness]
+  leg_vol_target: 0.05    # annual vol each composite leg is scaled to before averaging
+  orth_min_obs: 24        # months before orthogonalisation betas are trusted
+
+# Reference portfolios (doc §2.2: start from equities + government bonds matched to risk tolerance)
+reference:
+  equity_split: {us_eq: 0.62, eu_eq: 0.16, jp_eq: 0.07, em_eq: 0.15}   # approx. global market-cap mix
+  bond_split: {ust_int: 1.0}
+
+profiles:
+  conservative:
+    equity: 0.30
+    factor_risk_budget: {growth: 0.45, duration: 0.30, inflation: 0.15, defensiveness: 0.10}
+  balanced:
+    equity: 0.60
+    factor_risk_budget: {growth: 0.55, duration: 0.20, inflation: 0.15, defensiveness: 0.10}
+  growth:
+    equity: 0.80
+    factor_risk_budget: {growth: 0.65, duration: 0.15, inflation: 0.12, defensiveness: 0.08}
+
+constraints:
+  max_weight: 0.35
+  max_weight_overrides: {cash: 0.10}
+  idio_penalty: 1.0       # weight on asset-specific (non-factor) risk in factor-space SAA
+
+cma:
+  # Phase 1 placeholder: blend of trailing excess return and an equal-Sharpe prior. Replaced by full CMAs in Phase 2.
+  prior_sharpe: 0.25
+  history_weight: 0.5
+
+backtest:
+  start: 1995-12-31
+  rebalance_month: 12     # SAA re-optimised once a year (December); monthly rebalance back to target
+  cost_bps: 10            # one-way transaction cost per unit of turnover

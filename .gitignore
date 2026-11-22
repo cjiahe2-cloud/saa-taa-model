@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+data/cache/
+.env
+.streamlit/secrets.toml
+*.egg-info/
+.pytest_cache/
+# Office lock files
+~$*
+# Source notes (summary of third-party material) - kept local, not published
+Multi-Asset_Summary.docx

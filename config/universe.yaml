@@ -1,0 +1,28 @@
+# Investment universe. Each asset uses its ETF where history exists and a documented proxy before inception.
+# backfill types:
+#   kf      -> Ken French regional market return (USD), key = region
+#   bond    -> synthetic constant-maturity Treasury from yields (yield ticker, maturity in years)
+#   fred_bond -> constant-maturity bond priced from a FRED yield series (needs FRED_API_KEY; skipped otherwise)
+#   ticker  -> another Yahoo series (e.g. gold futures, older REIT ETF); add_cash: true for price-only indices
+#   null    -> no backfill; asset enters the model once the ETF has enough history
+assets:
+  - {id: us_eq,     ticker: SPY,  name: US Equities,              asset_class: Equity,      backfill: {type: kf, region: US}}
+  - {id: eu_eq,     ticker: VGK,  name: Europe Equities,          asset_class: Equity,      backfill: {type: kf, region: Europe}}
+  - {id: jp_eq,     ticker: EWJ,  name: Japan Equities,           asset_class: Equity,      backfill: {type: kf, region: Japan}}
+  - {id: em_eq,     ticker: EEM,  name: EM Equities,              asset_class: Equity,      backfill: {type: kf, region: Emerging}}
+  - {id: axj_eq,    ticker: AAXJ, name: Asia ex-Japan Equities,   asset_class: Equity,      backfill: {type: kf, region: AsiaPacExJapan}}
+  - {id: ust_short, ticker: SHY,  name: US Treasuries 1-3Y,       asset_class: Govt Bonds,  backfill: {type: bond, yield: UST2Y, maturity: 2}}
+  - {id: ust_int,   ticker: IEF,  name: US Treasuries 7-10Y,      asset_class: Govt Bonds,  backfill: {type: bond, yield: ^TNX, maturity: 8.5}}
+  - {id: ust_long,  ticker: TLT,  name: US Treasuries 20Y+,       asset_class: Govt Bonds,  backfill: {type: bond, yield: ^TYX, maturity: 25}}
+  - {id: glb_agg,   ticker: BNDX, name: Global Agg ex-US (Hedged), asset_class: Govt Bonds, backfill: null}
+  - {id: tips,      ticker: TIP,  name: US TIPS,                  asset_class: Inflation-Linked, backfill: null}
+  - {id: ig,        ticker: LQD,  name: USD IG Credit,            asset_class: Credit,      backfill: {type: fred_bond, series: DBAA, maturity: 12}}
+  - {id: hy,        ticker: HYG,  name: USD High Yield,           asset_class: Credit,      backfill: null}
+  - {id: emd,       ticker: EMB,  name: EM Debt (USD),            asset_class: Credit,      backfill: null}
+  - {id: gold,      ticker: GLD,  name: Gold,                     asset_class: Real Assets, backfill: {type: ticker, ticker: GC=F}}
+  - {id: commod,    ticker: DBC,  name: Broad Commodities,        asset_class: Real Assets, backfill: {type: ticker, ticker: ^SPGSCI, add_cash: true}}
+  - {id: reits,     ticker: VNQ,  name: US REITs,                 asset_class: Real Assets, backfill: {type: ticker, ticker: IYR}}
+  - {id: cash,      ticker: BIL,  name: USD Cash (T-Bills),       asset_class: Cash,        backfill: {type: cash}}
+
+# Extra market series used to build factors (not investable assets in the SAA)
+factor_series: [ACWI, ^IRX, ^FVX, ^TNX, ^TYX, ^SPGSCI, GC=F, IYR, JPY=X, CHF=X, DX-Y.NYB]
