@@ -82,3 +82,32 @@ def test_saa_respects_risk_target_budgets_and_limits(market, eq):
     # the reference itself is feasible (zero diversifiers), so the SAA should not be worse by more than the
     # cost of holding diversifiers
     assert r.stats.loc["Expected return", "SAA"] >= r.stats.loc["Expected return", "Reference"] - 0.5
+
+
+def test_frontier_is_efficient_and_reference_lies_on_two_block_frontier(market):
+    from saataa.saa.hierarchical import block_inputs, efficient_frontier
+    W, cov, mu = market
+    Sb, mub = block_inputs(W, cov, mu)
+    two = efficient_frontier(Sb, mub, ["equities", "govt_bonds"], 4.0, n_points=30, max_vol=0.16)
+    full = efficient_frontier(Sb, mub, list(Sb.index), 4.0, n_points=30, max_vol=0.16, max_weights={"cash": 0.05})
+    assert two["expected_return"].is_monotonic_increasing and two["vol"].is_monotonic_increasing
+    assert full["vol"].min() <= two["vol"].min() + 1e-6          # more assets -> can reach lower risk
+    # a 60/40 mix of the two blocks lies on (not above) the two-block frontier
+    w = np.array([0.6, 0.4])
+    S = Sb.loc[["equities", "govt_bonds"], ["equities", "govt_bonds"]].values
+    v, r = np.sqrt(w @ S @ w) * 100, 4.0 + mub[["equities", "govt_bonds"]].values @ w
+    assert r <= np.interp(v, two["vol"], two["expected_return"]) + 1e-3
+    # at the same volatility the expanded frontier is at least as high
+    assert np.interp(v, full["vol"], full["expected_return"]) >= np.interp(v, two["vol"], two["expected_return"]) - 1e-3
+
+
+def test_cash_rate_methods():
+    from saataa.saa.cma import cash_rate
+    fred = {"ust_10y": 4.9, "term_premium_10y": 0.9, "tbill_3m": 4.0, "ust_2y": 4.5}
+    cfg = {"cash_rate_method": "yield_minus_term_premium", "cash_rate_manual": 3.0}
+    assert cash_rate(cfg, fred)[0] == pytest.approx(4.0)
+    assert cash_rate(cfg, fred, "tbill")[0] == pytest.approx(4.0)
+    assert cash_rate(cfg, fred, "ust_2y")[0] == pytest.approx(4.5)
+    assert cash_rate(cfg, fred, "manual")[0] == pytest.approx(3.0)
+    with pytest.raises(ValueError):
+        cash_rate(cfg, fred, "bogus")

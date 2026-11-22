@@ -41,16 +41,25 @@ Design details: [SPEC.md](SPEC.md).
 
 | Profile | Expected return: reference → SAA | Volatility | Diversifiers' share of risk | Equity share of risk |
 |---|---|---|---|---|
-| Conservative | 6.00% → 6.07% | 6.3% | 0% → 10% | 60% → 62% |
-| Balanced | 6.96% → 6.98% | 9.5% | 0% → 10% | 90% → 85% |
-| Growth | 7.60% → 7.61% | 11.8% | 0% → 7% | 97% → 89% |
+| Conservative | 5.74% → 5.76% | 6.3% | 0% → 10% | 60% → 62% |
+| Balanced | 6.70% → 6.67% | 9.5% | 0% → 10% | 90% → 83% |
+| Growth | 7.34% → 7.31% | 11.8% | 0% → 7% | 97% → 89% |
+
+Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% − term premium 0.91%).
 
 **What this shows:**
 - **The SAA reaches the same risk with a broader set of risk sources.** In Balanced and Growth, equities'
   dominance of portfolio risk falls, with about 7–10% of risk moved to gold and commodities.
-- **Expected return barely changes.** That's by design: the CMAs are anchored to equilibrium, which makes the
-  market mix close to optimal, so the optimiser has no reason to make large bets. In conservative portfolios,
-  cash currently yields about the same as bonds, so the optimiser trims bonds toward their floor.
+- **Expected return barely changes, and in Balanced and Growth the SAA trails by about 3bp.** The CMAs are
+  anchored to equilibrium, which makes the reference mix close to optimal, so re-optimising the core blocks adds
+  nothing. Gold and commodities are sized by risk budget, not return, and holding about 14.5% of them costs about
+  3bp a year: the premium for moving about 10% of portfolio risk away from equities and bonds.
+- **The cash rate matters.** It is the expected *average* over 10 years (10-year yield minus term premium), not
+  today's or the 2-year yield. With the 2-year yield (4.56%) bonds look unattractive and the SAA holds cash
+  instead; the dashboard shows this sensitivity.
+- **Efficient frontier.** Each reference portfolio sits on the equities + government bonds frontier. Expanding
+  the universe lifts the frontier only slightly at these risk levels (0–5bp) but reaches lower risk (minimum
+  volatility 4.0% vs 4.7%). Each SAA sits 2–4bp below the expanded frontier: the cost of its guardrails.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
   estimates are flagged for verification.
 
@@ -78,7 +87,7 @@ src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-
 src/saataa/factors    four-factor model (prototype for Phase 3)
 src/saataa/backtest   walk-forward engine (prototype for Phase 3)
 scripts/run_saa.py    Phase 1 pipeline
-app/                  Streamlit dashboard: SAA, CMAs, Building Blocks
+app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks
 ```
 
 ## Limitations

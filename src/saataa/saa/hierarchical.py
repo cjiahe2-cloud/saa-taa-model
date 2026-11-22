@@ -108,6 +108,39 @@ def _core_mvo(d: pd.Series, Sb, mub, target_var: float, limits: dict, core_ids: 
     return pd.Series(best, index=core_ids)
 
 
+def efficient_frontier(Sb: pd.DataFrame, mub: pd.Series, blocks: list[str], cash: float,
+                       n_points: int = 40, max_vol: float | None = None,
+                       max_weights: dict | None = None) -> pd.DataFrame:
+    """Long-only, fully invested frontier over `blocks`: max expected return for each volatility level.
+
+    Returns columns vol (%), expected_return (%), plus the block weights at each point.
+    """
+    S = Sb.loc[blocks, blocks].values
+    m = mub[blocks].values
+    n = len(blocks)
+    bounds = [(0.0, (max_weights or {}).get(b, 1.0)) for b in blocks]
+    budget = [{"type": "eq", "fun": lambda x: x.sum() - 1.0}]
+    # minimum-variance portfolio = left end of the frontier
+    res = minimize(lambda x: 1e4 * x @ S @ x, np.full(n, 1 / n), bounds=bounds, constraints=budget,
+                   method="SLSQP", options={"ftol": 1e-14, "maxiter": 1000})
+    v_min = float(np.sqrt(res.x @ S @ res.x))
+    v_max = max_vol if max_vol is not None else float(np.sqrt(np.max(np.diag(S)[np.argmax(m)])))
+    rows, x0 = [], res.x
+    for v in np.linspace(v_min, max(v_max, v_min), n_points):
+        cons = budget + [{"type": "ineq", "fun": lambda x, v=v: 1e4 * (v ** 2 - x @ S @ x)}]
+        r = minimize(lambda x: -m @ x, x0, bounds=bounds, constraints=cons, method="SLSQP",
+                     options={"ftol": 1e-12, "maxiter": 1000})
+        x = np.clip(r.x, 0, None)
+        x = x / x.sum()
+        if x @ S @ x <= v ** 2 * (1 + 1e-4):
+            rows.append({"vol": float(np.sqrt(x @ S @ x)) * 100, "expected_return": cash + float(m @ x),
+                         **dict(zip(blocks, x))})
+            x0 = x
+    df = pd.DataFrame(rows)
+    # keep the efficient (upper) part only: return must not fall as volatility rises
+    return df[df["expected_return"] >= df["expected_return"].cummax() - 1e-9].reset_index(drop=True)
+
+
 def resolve_limits(limits_cfg: dict, ref: pd.Series) -> dict:
     """Turn {band: x, floor: f} entries into [max(floor, ref - x), ref + x]; lists pass through."""
     out = {}

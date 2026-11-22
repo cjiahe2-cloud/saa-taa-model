@@ -78,8 +78,16 @@ cma:
       cash: 0.0
   conditional:
     # Automatic inputs (FRED series ids); latest month-end value is used.
+    # Cash rate = expected AVERAGE cash (T-bill) rate over the ~10-year horizon. Methods:
+    #   yield_minus_term_premium : 10Y Treasury yield - 10Y term premium (Fed Kim-Wright) = market-implied average
+    #   tbill                    : today's 3-month T-bill (assumes rates never change)
+    #   ust_2y                   : 2-year yield (covers only 2 years; includes a term premium)
+    #   manual                   : cash_rate_manual below
+    cash_rate_method: yield_minus_term_premium
+    cash_rate_manual: 3.50
     fred:
-      cash_rate: DGS2                # average short rate over the horizon
+      tbill_3m: DTB3
+      term_premium_10y: THREEFYTP10  # Kim-Wright 10Y term premium (Federal Reserve Board)
       ust_2y: DGS2
       ust_5y: DGS5
       ust_10y: DGS10

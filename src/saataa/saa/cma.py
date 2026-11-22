@@ -88,12 +88,40 @@ def yahoo_trailing_pe(tickers: dict, max_age_hours: float = 24) -> dict:
     return out
 
 
-def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict) -> pd.DataFrame:
+CASH_METHODS = {
+    "yield_minus_term_premium": "10Y yield − 10Y term premium (market-implied 10Y average)",
+    "tbill": "Today's 3-month T-bill",
+    "ust_2y": "2-year Treasury yield",
+    "manual": "Manual assumption",
+}
+
+
+def cash_rate(cfg_cond: dict, fred: dict, method: str | None = None) -> tuple[float, str, str]:
+    """Expected average cash rate over the horizon (%), with a description of inputs and the method label."""
+    method = method or cfg_cond.get("cash_rate_method", "yield_minus_term_premium")
+    if method == "yield_minus_term_premium":
+        v = fred["ust_10y"] - fred["term_premium_10y"]
+        inputs = f"10Y {fred['ust_10y']:.2f}% − term premium {fred['term_premium_10y']:.2f}%"
+    elif method == "tbill":
+        v, inputs = fred["tbill_3m"], f"3M T-bill {fred['tbill_3m']:.2f}%"
+    elif method == "ust_2y":
+        v, inputs = fred["ust_2y"], f"2Y {fred['ust_2y']:.2f}%"
+    elif method == "manual":
+        v = float(cfg_cond["cash_rate_manual"])
+        inputs = f"manual {v:.2f}%"
+    else:
+        raise ValueError(f"Unknown cash_rate_method '{method}'. Options: {list(CASH_METHODS)}")
+    return v, inputs, CASH_METHODS[method]
+
+
+def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
+                        cash_method: str | None = None) -> pd.DataFrame:
     """Building-block expected nominal returns (%), with method, inputs and source per asset."""
     c = cfg["conditional"]
     man, loss = c["manual"], c["credit_losses"]
     y2, y5, y10, y30 = fred["ust_2y"], fred["ust_5y"], fred["ust_10y"], fred["ust_30y"]
-    be, cash = fred["breakeven_10y"], fred["cash_rate"]
+    be = fred["breakeven_10y"]
+    cash, cash_inputs, cash_label = cash_rate(c, fred, cash_method)
     asof = max(fred_dates.values())
     src_fred = f"FRED, {asof}"
     rows = {}
@@ -101,7 +129,8 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict) -> pd
     def add(aid, value, method, inputs, source, verify=False):
         rows[aid] = {"conditional": value, "method": method, "inputs": inputs, "source": source, "verify": verify}
 
-    add("cash", cash, "2Y Treasury yield (average short rate over horizon)", f"2Y = {y2:.2f}%", src_fred)
+    add("cash", cash, f"Expected average cash rate: {cash_label}", cash_inputs,
+        src_fred + (" (Kim-Wright term premium)" if "term premium" in cash_label else ""))
     add("ust_short", y2, "Yield at matching maturity", f"2Y = {y2:.2f}%", src_fred)
     y85 = y5 + (y10 - y5) * (8.5 - 5) / 5
     add("ust_int", y85, "Yield at matching maturity (8.5Y, interpolated)", f"5Y {y5:.2f}%, 10Y {y10:.2f}%", src_fred)
@@ -136,13 +165,13 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict) -> pd
 
 
 def build_cma(excess: pd.DataFrame, cfg_cma: dict, W: pd.DataFrame, fred: dict, fred_dates: dict,
-              pe: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+              pe: dict, cash_method: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     cov = covariance(excess, cfg_cma["covariance"]["window_months"])
     eq = cfg_cma["equilibrium"]
     pi, info = equilibrium_excess(cov, W, eq["market_block_weights"], eq["market_sharpe"])
-    cond = conditional_returns(cfg_cma, fred, fred_dates, pe)
+    cond = conditional_returns(cfg_cma, fred, fred_dates, pe, cash_method)
     w = cfg_cma["blend_equilibrium_weight"]
-    cash = fred["cash_rate"]
+    cash = float(cond.loc["cash", "conditional"])
     t = cond.reindex(cov.index).copy()
     t["equilibrium_excess"] = pi
     t["blended_excess"] = w * pi + (1 - w) * t["conditional_excess"]
@@ -157,5 +186,7 @@ def build_cma(excess: pd.DataFrame, cfg_cma: dict, W: pd.DataFrame, fred: dict, 
                                           blended=cash, volatility=0.0, conditional_excess=0.0,
                                           blend_rule="Cash rate")
     t = pd.concat([t, cash_row])
-    info.update({"cash_rate": cash, "blend_equilibrium_weight": w, "fred_dates": fred_dates})
+    method = cash_method or cfg_cma["conditional"].get("cash_rate_method", "yield_minus_term_premium")
+    info.update({"cash_rate": cash, "cash_method": CASH_METHODS[method], "cash_inputs": cond.loc["cash", "inputs"],
+                 "blend_equilibrium_weight": w, "fred_dates": fred_dates})
     return t, cov, info

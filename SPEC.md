@@ -65,7 +65,7 @@ Long-term (~10-year) expected returns in USD, per asset. Inputs in `config/saa.y
   | Global ex-US hedged | Manual input (hedged yield), flagged for verification |
   | Equities | Earnings yield (1 / trailing P/E) + expected inflation; Yahoo values with manual override |
   | REITs | Dividend yield + inflation + real growth |
-  | Cash | 2Y Treasury yield as the average short rate over the horizon |
+  | Cash | Expected 10-year average cash rate = 10Y Treasury yield − 10Y term premium (Kim-Wright, FRED THREEFYTP10); alternatives in config: 3M T-bill, 2Y yield, manual |
   | Gold / commodities | No valuation anchor: conditional shown for reference (inflation / cash), blended = equilibrium only |
 - **Blend:** expected return = w × equilibrium + (1 − w) × conditional (default w = 0.5).
 - **Risk:** monthly excess returns over the last 10 years; Ledoit-Wolf shrinkage applied to the *correlation*
@@ -89,7 +89,9 @@ adjustable for liquidity, qualitative views or client preferences via config ove
 **Final asset weight = block weight × within-block split.**
 
 ### Outputs (dashboard, Phase 1)
-1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; block and asset weights;
+1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
+   (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);
+   block and asset weights;
    diversifier risk share vs budget; which constraints bind.
 2. **CMAs:** per-asset equilibrium, conditional and blended returns, volatility, inputs and their sources
    (auto from FRED / auto from Yahoo / manual — verify).
@@ -103,9 +105,13 @@ No backtest and no factor pages in Phase 1 (they return in Phase 3).
 - **Relative block limits (±15pp).** With absolute limits, mean-variance cut Balanced government bonds from 40%
   to 13% and held 10% cash (bonds yield about the same as cash today) — no longer anchored to the reference.
 - **Correlation shrinkage** instead of covariance shrinkage (see Step 3).
-- **Finding:** the expanded universe adds little *expected* return (+0.0–0.1pp) because equilibrium-anchored
-  CMAs make the market mix near-optimal by construction; the SAA's benefit is how risk is spread
-  (e.g. Balanced: equity share of risk 89% → 84%, diversifiers ~10%).
+- **Cash rate = 10Y yield − term premium** (was the 2Y yield). The 2Y yield covers only 2 of the 10 years and
+  includes a term premium; it overstated cash by about 0.5pp, which made bonds look unattractive (Balanced held
+  25% bonds + 3.5% cash; now 28% bonds, no cash). A sensitivity table across methods is on the CMAs page.
+- **Finding:** the expanded universe adds little *expected* return because equilibrium-anchored CMAs make the
+  market mix near-optimal by construction. Re-optimising the core blocks adds ~0bp; the risk-budgeted diversifiers
+  cost ~3bp a year (Balanced 6.70% → 6.67%). The SAA's benefit is how risk is spread
+  (Balanced: equity share of risk 90% → 83%, diversifiers ~10%).
 
 ---
 

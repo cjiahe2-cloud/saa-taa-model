@@ -13,8 +13,8 @@ import pandas as pd
 from saataa.config import OUTPUT_DIR, load_universe, load_yaml
 from saataa.data import sources
 from saataa.data.returns import build_asset_returns, cash_return
-from saataa.saa.cma import build_cma, latest_fred, split_matrix, yahoo_trailing_pe
-from saataa.saa.hierarchical import build_saa
+from saataa.saa.cma import CASH_METHODS, build_cma, latest_fred, split_matrix, yahoo_trailing_pe
+from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
 
 OUT = OUTPUT_DIR / "saa"
 
@@ -62,6 +62,30 @@ def main(refresh: bool = False) -> None:
               f"{res.stats.loc['Expected return', 'Reference']:.2f}%, vol {res.stats.loc['Volatility', 'SAA']:.2f}%, "
               f"Sharpe {res.stats.loc['Sharpe', 'SAA']:.2f} vs {res.stats.loc['Sharpe', 'Reference']:.2f}")
 
+    # Sensitivity of the SAA to the cash-rate assumption
+    sens = []
+    for method in ["yield_minus_term_premium", "tbill", "ust_2y"]:
+        cma_m, _, info_m = build_cma(excess, cfg["cma"], W, fred, fred_dates, pe, cash_method=method)
+        for p, prof in cfg["profiles"].items():
+            r = build_saa(prof, W, cov_full, cma_m["blended_excess"], info_m["cash_rate"], cfg["blocks"],
+                          cfg["stage2"])
+            sens.append({"method": CASH_METHODS[method], "cash_rate": info_m["cash_rate"], "profile": p,
+                         "reference_return": r.stats.loc["Expected return", "Reference"],
+                         "saa_return": r.stats.loc["Expected return", "SAA"],
+                         "govt_bonds_excess": float(cma_m.loc["ust_int", "blended_excess"]),
+                         **{f"w_{b}": v for b, v in r.blocks.items()}})
+
+    # Efficient frontiers (block level): reference universe vs expanded universe (cash capped as in the SAA)
+    Sb, mub = block_inputs(W, cov_full, cma["blended_excess"])
+    cash_cap = cfg["stage2"]["block_limits"]["cash"][1]
+    fr = []
+    for name, bl, caps in [("Equities + government bonds", ["equities", "govt_bonds"], None),
+                           ("Expanded universe", list(Sb.index), {"cash": cash_cap})]:
+        f = efficient_frontier(Sb, mub, bl, cash, n_points=50, max_vol=0.16, max_weights=caps)
+        fr.append(f.assign(frontier=name))
+    block_pts = pd.DataFrame({"vol": np.sqrt(np.diag(Sb.values)) * 100, "expected_return": cash + mub.values},
+                             index=Sb.index)
+
     sd = np.sqrt(np.diag(cov))
     corr = pd.DataFrame(cov.values / np.outer(sd, sd), index=cov.index, columns=cov.index)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -74,11 +98,15 @@ def main(refresh: bool = False) -> None:
     pd.concat(shares).rename_axis("block").to_csv(OUT / "risk_shares.csv")
     pd.concat(divs).rename_axis("block").to_csv(OUT / "diversifiers.csv")
     block_correlations(corr, cfg["blocks"]).to_csv(OUT / "block_correlations.csv")
+    pd.concat(fr).to_csv(OUT / "frontier.csv", index=False)
+    pd.DataFrame(sens).to_csv(OUT / "cash_sensitivity.csv", index=False)
+    block_pts.rename_axis("block").to_csv(OUT / "block_points.csv")
     window = excess.dropna().iloc[-cfg["cma"]["covariance"]["window_months"]:]
     meta = {
         "as_of": max(fred_dates.values()),
         "cov_window": f"{window.index[0]:%Y-%m} to {window.index[-1]:%Y-%m}",
-        "cash_rate": cash, "delta": info["delta"], "market_vol": info["market_vol"] * 100,
+        "cash_rate": cash, "cash_method": info["cash_method"], "cash_inputs": info["cash_inputs"],
+        "delta": info["delta"], "market_vol": info["market_vol"] * 100,
         "market_sharpe": cfg["cma"]["equilibrium"]["market_sharpe"],
         "blend_equilibrium_weight": info["blend_equilibrium_weight"],
         "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",

@@ -1,7 +1,9 @@
 {
   "as_of": "2026-10-31",
   "cov_window": "2016-11 to 2026-10",
-  "cash_rate": 4.56,
+  "cash_rate": 4.0311,
+  "cash_method": "10Y yield \u2212 10Y term premium (market-implied 10Y average)",
+  "cash_inputs": "10Y 4.94% \u2212 term premium 0.91%",
   "delta": 3.340483532606231,
   "market_vol": 8.98073578485631,
   "market_sharpe": 0.3,
@@ -39,7 +41,6 @@
       "binding": [
         "Gold: weight cap (10%)",
         "Commodities: risk budget (3% of risk)",
-        "Government Bonds: minimum (25%)",
         "Volatility = reference portfolio volatility"
       ],
       "iterations": 4,
@@ -90,5 +91,5 @@
       }
     }
   },
-  "generated": "2026-11-22 21:24"
+  "generated": "2026-11-22 21:52"
 }

@@ -93,6 +93,9 @@ def _load(stamp: float):
         "rs": rd("risk_shares.csv", index_col=0),
         "div": rd("diversifiers.csv", index_col=0),
         "block_corr": rd("block_correlations.csv", index_col=0),
+        "frontier": rd("frontier.csv"),
+        "cash_sens": rd("cash_sensitivity.csv"),
+        "block_pts": rd("block_points.csv", index_col=0),
     }
 
 
