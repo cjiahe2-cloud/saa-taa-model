@@ -121,3 +121,38 @@ def header(title: str, subtitle: str) -> dict:
         st.caption(DISCLAIMER)
     d["profile"] = profile
     return d
+
+
+# ------------------------------------------------------------------ Phase 2 (TAA) outputs
+TAA_OUT = ROOT / "data" / "output" / "taa"
+SIGNALS = ["momentum", "value", "carry", "macro"]
+
+
+@st.cache_data(show_spinner=False)
+def _load_taa(stamp: float):
+    rd = lambda f, **k: pd.read_csv(TAA_OUT / f, **k)  # noqa: E731
+    cfg = yaml.safe_load(open(ROOT / "config" / "taa.yaml", encoding="utf-8"))
+    return {
+        "cfg": cfg,
+        "meta": json.loads((TAA_OUT / "meta.json").read_text()),
+        "names": {k: d["name"] for k, d in cfg["decisions"].items()},
+        "order": list(cfg["decisions"]),
+        "live": rd("live_decisions.csv"),
+        "w": rd("live_weights.csv", header=[0, 1], index_col=0),
+        "bw": rd("live_blocks.csv", header=[0, 1], index_col=0),
+        "ic_table": rd("ic_table.csv"),
+        "ic_hist": rd("ic_history.csv", index_col=0, parse_dates=True),
+        "sig_hist": rd("signal_history.csv", parse_dates=["date"]),
+        "macro": rd("macro_indicators.csv", index_col=0, parse_dates=True),
+        "stats": rd("backtest_stats.csv"),
+        "rets": rd("backtest_returns.csv", parse_dates=["date"]),
+        "contrib": rd("backtest_contrib.csv"),
+        "pos": rd("backtest_positions.csv", parse_dates=["date"]),
+        "te": rd("backtest_te.csv", parse_dates=["date"]),
+    }
+
+
+def load_taa():
+    """None if the Phase 2 pipeline has not been run yet."""
+    f = TAA_OUT / "meta.json"
+    return _load_taa(f.stat().st_mtime) if f.exists() else None

@@ -1,6 +1,6 @@
 # Multi-Asset Allocation Model
 
-A working **strategic asset allocation (SAA)** model for a global multi-asset portfolio (USD). It follows a
+A working **strategic and tactical asset allocation (SAA + TAA)** model for a global multi-asset portfolio (USD). It follows a
 practitioner process: start from a simple reference portfolio, expand the universe, set capital market
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
@@ -12,7 +12,7 @@ interactive dashboard.
 | Phase | Scope | Status |
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → two-stage hierarchical optimisation | ✅ done |
-| 2. TAA | Momentum, carry and value signals, macro and risk sentiment, risk budgeting | planned |
+| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | ✅ done |
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor code prototyped) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
@@ -63,6 +63,49 @@ Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% −
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
   estimates are flagged for verification.
 
+## How the TAA works
+
+Tilts around the SAA, built the way the doc describes: systematic signals, confidence measured by the
+information coefficient (IC), positions sized by risk budgeting, plus a documented discretionary overlay.
+
+1. **Nine decisions**, each a long/short pair. *Between blocks:* equities vs government bonds, credit vs government
+   bonds, commodities vs equities, gold vs government bonds. *Within blocks:* US vs developed ex-US, EM vs
+   developed, duration (7-10Y vs 1-3Y), TIPS vs nominals, high yield vs investment grade.
+2. **Four signals**, scored in standard deviations:
+   - *Momentum:* 12-month relative return divided by its volatility.
+   - *Value:* 5-year reversal.
+   - *Carry:* yield advantage vs its own history (FRED), where free history exists.
+   - *Macro:* a four-indicator composite of growth (CFNAI), inflation momentum (CPI), financial conditions (NFCI)
+     and risk sentiment (VIX), lagged for publication delay.
+3. **Confidence.** Each signal's IC is its correlation with the next month's risk-adjusted return. It is estimated
+   walk-forward and pooled across decisions. Signals are weighted by IC, and IC ≤ 0 means no weight.
+4. **Sizing.** Expected active return = √12 × IC × score × volatility. Each decision's stand-alone risk is set in
+   proportion to IC × score. Limits: 2% tracking error vs the SAA, ±5pp per position, block and asset, and
+   long-only. A position never goes against its own signal.
+
+## TAA results (walk-forward backtest, Feb 2000 – Oct 2026, hypothetical)
+
+| Profile | Active return (net) | Tracking error | Information ratio | Hit rate |
+|---|---|---|---|---|
+| Conservative | +0.59% | 1.30% | 0.45 | 57% |
+| Balanced | +0.64% | 1.36% | 0.47 | 58% |
+| Growth | +0.66% | 1.37% | 0.48 | 59% |
+
+**What this shows:**
+- **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
+  and 5-year reversal (value) *lost* money over this period (IR −0.3).
+- **Weighting by IC matters more than adding signals.** An equal-weight blend of all four signals earns an IR of
+  about 0.06, because value cancels momentum. Walk-forward IC weighting learns to drop value without hindsight
+  (its IC has been negative since the 1990s) and earns an IR of 0.47.
+- **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives a similar IR (0.51), but
+  it treats correlated views as substitutes and concentrates in a few positions (2 of 9 today). Without the sign
+  rule it would even take positions against their own signal as hedges. Risk budgeting keeps every view visible
+  and is easier to explain to an investment committee.
+- **About 1.1% of the 2% budget is used on average.** The ±5pp limits and long-only constraint bind first. Credit
+  tilts are small because the SAA holds little credit.
+- **Honest caveats.** The SAA is held at today's weights. Before ETFs existed, legs use documented proxies, and
+  the TAA's ICs and design choices were made on this same history.
+
 ## Quick start
 
 ```bash
@@ -70,24 +113,28 @@ python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate 
 pip install -e ".[dev]"
 cp .env.example .env                                 # then add your free FRED_API_KEY (fred.stlouisfed.org)
 python scripts/run_saa.py                            # data -> CMAs -> SAA for all profiles
+python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
 pytest                                               # unit tests
 ```
 
-All settings live in [`config/saa.yaml`](config/saa.yaml): profiles, block splits, CMA inputs, risk budgets
-and limits.
+All settings live in [`config/saa.yaml`](config/saa.yaml) (profiles, block splits, CMA inputs, risk budgets, limits)
+and [`config/taa.yaml`](config/taa.yaml) (decisions, signals, IC, tracking-error budget, discretionary overlay).
 
 ## Layout
 
 ```
 config/saa.yaml       Phase 1 settings (profiles, blocks, CMAs, risk budgets, limits)
+config/taa.yaml       Phase 2 settings (decisions, signals, sizing, overlay)
 config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, ETF + proxy return splicing
 src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation)
+src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
 src/saataa/factors    four-factor model (prototype for Phase 3)
 src/saataa/backtest   walk-forward engine (prototype for Phase 3)
 scripts/run_saa.py    Phase 1 pipeline
-app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks
+scripts/run_taa.py    Phase 2 pipeline (run after run_saa.py)
+app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks, TAA, TAA Backtest
 ```
 
 ## Limitations
@@ -97,3 +144,6 @@ app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs,
 - The global ex-US hedged bond yield is a manual estimate.
 - Currency hedging costs, fees and taxes are not modelled.
 - Expected returns are long-term assumptions, not forecasts of actual results.
+- TAA: macro data uses today's vintage (CFNAI is revised), and only a one-month publication lag is applied.
+  Equity and commodity carry are missing because there is no free history. The macro sign map is a prior, not
+  fitted.

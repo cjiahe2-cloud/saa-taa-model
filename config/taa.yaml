@@ -1,0 +1,148 @@
+# Phase 2 — Tactical Asset Allocation settings (see SPEC.md, "Phase 2").
+# TAA = tilts around the SAA (Phase 1 output). Each decision is a long/short pair; signals score it, the
+# information coefficient (IC) sets confidence, and a tracking-error budget sizes the positions (doc §2.2, Stage 2).
+
+# ---------------------------------------------------------------------------------------------
+# Decisions: long leg vs short leg. Legs are asset weights inside the leg (renormalised to 1).
+#   level: between = moves block weights; within = moves weights inside one block
+# ---------------------------------------------------------------------------------------------
+decisions:
+  eq_vs_govt:
+    name: Equities vs government bonds
+    level: between
+    long: {block: equities}
+    short: {block: govt_bonds}
+  credit_vs_govt:
+    name: Credit vs government bonds
+    level: between
+    long: {block: credit}
+    short: {block: govt_bonds}
+  commod_vs_eq:
+    name: Commodities vs equities
+    level: between
+    long: {block: commodities}
+    short: {block: equities}
+  gold_vs_govt:
+    name: Gold vs government bonds
+    level: between
+    long: {block: gold}
+    short: {block: govt_bonds}
+  us_vs_dmxus:
+    name: US vs developed ex-US equities
+    level: within
+    long: {assets: {us_eq: 1.0}}
+    short: {assets: {eu_eq: 0.16, jp_eq: 0.06}}
+  em_vs_dm:
+    name: EM vs developed equities
+    level: within
+    long: {assets: {em_eq: 1.0}}
+    short: {assets: {us_eq: 0.62, eu_eq: 0.16, jp_eq: 0.06}}
+  duration:
+    name: Duration (UST 7-10Y vs 1-3Y)
+    level: within
+    long: {assets: {ust_int: 1.0}}
+    short: {assets: {ust_short: 1.0}}
+  tips_vs_nominal:
+    name: TIPS vs nominal Treasuries
+    level: within
+    long: {assets: {tips: 1.0}}
+    short: {assets: {ust_int: 1.0}}
+  hy_vs_ig:
+    name: High yield vs investment grade
+    level: within
+    long: {assets: {hy: 1.0}}
+    short: {assets: {ig: 1.0}}
+
+# ---------------------------------------------------------------------------------------------
+# Signals. All end up as scores in standard-deviation units, clipped to +/- clip.
+# ---------------------------------------------------------------------------------------------
+signals:
+  clip: 3.0
+  zscore_window_months: 120          # carry and macro indicators: z-score vs their own trailing 10 years
+  zscore_min_months: 36
+  pair_vol_window_months: 36         # risk-adjusts momentum, value and outcomes
+  momentum:
+    lookback_months: 12              # 12-month relative return / pair volatility
+  value:
+    # Value = 5-year reversal (Asness, Moskowitz & Pedersen 2013): minus the relative return over months
+    # t-59..t-12, risk-adjusted. Cheap = has underperformed over the long run (excluding the last year).
+    long_months: 60
+    skip_months: 12
+  carry:
+    # Yield advantage of the long leg over the short leg (FRED, %). Decisions not listed have no free carry
+    # history (equity dividend yields, commodity roll yields) and use the other signals only.
+    credit_vs_govt:  {plus: [DBAA], minus: [DGS10], note: "Baa yield - 10Y Treasury (credit spread)"}
+    gold_vs_govt:    {plus: [], minus: [DGS10], note: "Gold earns no yield: minus the 10Y Treasury yield"}
+    duration:        {plus: [DGS10], minus: [DGS2], note: "10Y - 2Y Treasury slope (roll-down)"}
+    tips_vs_nominal: {plus: [CPI_YOY], minus: [T10YIE], note: "Realised inflation - 10Y breakeven"}
+    hy_vs_ig:        {plus: [DBAA], minus: [DAAA], note: "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"}
+  macro:
+    # Simplified macro composite (four indicators instead of the doc's eight). Each indicator is z-scored, then
+    # mapped to decisions with an economic sign (+1 = indicator high favours the long leg). lag = months of
+    # publication delay applied so the backtest only uses data that was public at the time.
+    indicators:
+      growth:
+        name: Growth (Chicago Fed National Activity Index, 3m avg)
+        series: CFNAIMA3
+        transform: level
+        lag: 1
+      inflation:
+        name: Inflation momentum (6m change in CPI inflation)
+        series: CPIAUCSL
+        transform: yoy_change_6m
+        lag: 1
+      fin_conditions:
+        name: Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)
+        series: NFCI
+        transform: change_3m
+        lag: 0
+      risk_sentiment:
+        name: Risk sentiment (VIX, 3m change; up = more fear)
+        series: VIXCLS
+        transform: change_3m
+        lag: 0
+    #                  growth  inflation  fin_conditions  risk_sentiment
+    signs:
+      eq_vs_govt:      [ 1,     1,        -1,             -1]
+      credit_vs_govt:  [ 1,     0,        -1,             -1]
+      commod_vs_eq:    [ 0,     1,         0,              0]
+      gold_vs_govt:    [ 0,     1,         1,              1]
+      us_vs_dmxus:     [ 0,     0,         0,              1]
+      em_vs_dm:        [ 1,     0,        -1,             -1]
+      duration:        [-1,    -1,         1,              1]
+      tips_vs_nominal: [ 0,     1,         0,              0]
+      hy_vs_ig:        [ 1,     0,        -1,             -1]
+
+# ---------------------------------------------------------------------------------------------
+# Confidence: walk-forward information coefficient per signal, pooled across decisions
+# ---------------------------------------------------------------------------------------------
+ic:
+  min_months: 36                     # months of signal/outcome history before an IC is used
+  min_obs: 120                       # pooled (decision x month) observations
+  fixed_ic: 0.05                     # IC assumed by the fixed-weight comparison variants
+
+# ---------------------------------------------------------------------------------------------
+# Sizing: risk budgeting. Maximise alpha'a - (lambda/2) a'Ra within the tracking-error budget and limits.
+# lambda is set so that signals of typical strength (combined score of `full_budget_score` on every
+# decision) use the whole tracking-error budget; weaker signals use less, stronger ones are capped.
+# ---------------------------------------------------------------------------------------------
+sizing:
+  risk_model: diagonal               # diagonal = risk budgeting (stand-alone risk ~ IC x score); full = mean-variance
+  tracking_error: 0.02               # annual, vs the SAA
+  full_budget_score: 0.75
+  max_position: 0.05                 # |position| per decision (and its sign must match its signal)
+  max_active_block: 0.05             # |TAA - SAA| per block
+  max_active_asset: 0.05             # |TAA - SAA| per asset
+  cov_window_months: 60
+  cov_min_months: 36
+
+backtest:
+  start: 2000-01-31                  # first month with positions; ICs use all history before it
+  cost_bps: 10                       # one-way, per unit of asset-level turnover
+
+# ---------------------------------------------------------------------------------------------
+# Discretionary overlay (doc §2.2): investment-committee adjustments to a decision's combined score, applied to
+# the live allocation only (never to the backtest). Document every entry.
+#   example: eq_vs_govt: {score_adjust: -0.5, rationale: "Election risk not in the data", date: 2026-11-01}
+# ---------------------------------------------------------------------------------------------
+overlay: {}

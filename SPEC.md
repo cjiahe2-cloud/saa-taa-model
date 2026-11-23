@@ -1,6 +1,6 @@
 # Multi-Asset Allocation Model — Design Spec
 
-*Status: v0.2 (2026-11-22). Source framework: `Multi-Asset_Summary.docx` (local only, not published), sections 2.2–2.9.*
+*Status: v0.3 (2026-11-23). Source framework: `Multi-Asset_Summary.docx` (local only, not published), sections 2.2–2.9.*
 
 ## Objective
 A working, tangible asset-allocation model for an asset-manager audience: a **Global Multi-Asset Strategy (USD)**
@@ -10,8 +10,8 @@ and diversification. Output = interactive dashboard + clean repo. Not an academi
 ## Phases
 | Phase | Scope | Status |
 |---|---|---|
-| **1. SAA** | Reference portfolio → expanded universe → CMAs → 2-stage hierarchical optimisation | **in progress** |
-| 2. TAA | Momentum, carry, value signals + macro and risk-sentiment; risk budgeting; discretionary overlay | later |
+| **1. SAA** | Reference portfolio → expanded universe → CMAs → 2-stage hierarchical optimisation | done |
+| **2. TAA** | Momentum, carry, value signals + macro and risk-sentiment; risk budgeting; discretionary overlay | done |
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness) explaining correlations; crisis correlations; backtest | later (factor code prototyped in `src/saataa/factors`) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution, reporting | later |
 
@@ -112,6 +112,91 @@ No backtest and no factor pages in Phase 1 (they return in Phase 3).
   market mix near-optimal by construction. Re-optimising the core blocks adds ~0bp; the risk-budgeted diversifiers
   cost ~3bp a year (Balanced 6.70% → 6.67%). The SAA's benefit is how risk is spread
   (Balanced: equity share of risk 90% → 83%, diversifiers ~10%).
+
+---
+
+## Phase 2 — Tactical Asset Allocation (doc §2.2 Stage 2, §2.5)
+
+Settings: `config/taa.yaml`. Pipeline: `scripts/run_taa.py` (after `run_saa.py`). Code: `src/saataa/taa`.
+
+### Design choices (agreed 2026-11-23)
+1. **Tilts between and within blocks**: nine long/short decisions.
+2. **Simplified macro composite**: four FRED indicators instead of the doc's eight.
+3. **Walk-forward IC estimation and a TAA backtest.**
+4. **Risk limits**: 2% tracking error around the SAA, ±5pp per block, monthly rebalancing.
+
+### Decisions
+| Decision | Long leg | Short leg | Level |
+|---|---|---|---|
+| Equities vs government bonds | Equities block | Government bonds block | between |
+| Credit vs government bonds | Credit block | Government bonds block | between |
+| Commodities vs equities | Commodities | Equities block | between |
+| Gold vs government bonds | Gold | Government bonds block | between |
+| US vs developed ex-US | US | Europe + Japan | within |
+| EM vs developed | EM | US + Europe + Japan | within |
+| Duration | UST 7-10Y | UST 1-3Y | within |
+| TIPS vs nominals | TIPS | UST 7-10Y | within |
+| High yield vs IG | HY | IG | within |
+
+Block legs use the Stage 1 split. No pair is funded from cash: the SAA holds almost none, and the portfolio is
+long-only. Before an ETF or its proxy exists, a leg is renormalised over its available members (≥ 50% of the
+leg's weight must be available).
+
+### Signals (scores in standard deviations, clipped ±3)
+| Signal | Definition | Coverage |
+|---|---|---|
+| Momentum | 12-month relative return / pair volatility (36m) | all |
+| Value | Minus the relative return over months t-59..t-12, risk-adjusted (5-year reversal, Asness-Moskowitz-Pedersen) | all |
+| Carry | Yield advantage of the long leg, z-scored vs its own 10 years: Baa−10Y (credit), −10Y (gold), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG) | 5 of 9 |
+| Macro | Sign-mapped mean of four z-scored indicators: CFNAI 3m avg (lag 1m), 6m change in CPI inflation (lag 1m), NFCI 3m change, VIX 3m change | all |
+
+ICE BofA HY/IG yields have only 3 years of history on FRED, so Moody's Baa/Aaa yields stand in for the credit
+carry signals.
+
+### Confidence and sizing
+- **IC** = correlation between a signal and the next month's risk-adjusted pair return. It is pooled across
+  decisions and estimated walk-forward: at month t it uses only outcomes realised by t (minimum 36 months and 120
+  observations).
+- **Combined score** = IC-weighted average of the available signals. Signals with IC ≤ 0 get no weight.
+- **Expected active return** (Grinold) = √12 × IC × score × pair volatility.
+- **Sizing (risk budgeting)**: maximise α'a − (λ/2)·a'Da, where D is the diagonal of the pair covariance, so each
+  decision's stand-alone risk ∝ IC × score. Constraints:
+  - ex-ante tracking error (full covariance, 60 months, correlation shrinkage) ≤ 2%;
+  - |position| ≤ 5pp, and the sign must match the signal;
+  - |active| ≤ 5pp per block and per asset;
+  - SAA + active ≥ 0.
+  λ is set so that a combined score of 0.75 on every decision would use the full budget.
+- **Discretionary overlay**: score adjustments in `config/taa.yaml` with a rationale and date. Applied to the live
+  tilts only.
+
+### Backtest
+- Monthly, Feb 2000 – Oct 2026, around today's SAA weights (the test measures the tilts, not the SAA).
+- Costs: 10bp per unit of one-way turnover.
+- Comparison variants (Balanced): each signal alone, an equal-weight blend (fixed IC 0.05), and full
+  mean-variance sizing.
+
+### Decisions made during the build (2026-11-23)
+- **Sign rule and 5pp position cap.** Without them, full mean-variance held 8.7pp equities vs bonds, offset by
+  commodities vs equities, and shorted TIPS and HY despite positive scores (as hedges). This is hard to explain,
+  so positions now follow their signal's sign.
+- **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.47 vs 0.51),
+  but it spreads risk across views instead of concentrating in two. Full mean-variance is kept as a variant.
+- **Finding:** momentum carries the TAA. Value (5-year reversal) has had a negative IC since the 1990s, and IC
+  weighting drops it without hindsight. An equal-weight blend of all four signals earns an IR of only about 0.06.
+- **Known limitations:** macro data is today's vintage (revisions are not modelled); the sign map is a prior; the
+  design was chosen on the same history it is tested on.
+
+### Outputs (dashboard)
+1. **TAA:**
+   - current tilts and signal-score heatmap;
+   - block and active asset weights, SAA vs TAA;
+   - macro indicators;
+   - IC weights in use.
+2. **TAA Backtest:**
+   - cumulative active return before and after costs, with IR, tracking error, hit rate and turnover;
+   - signal comparison;
+   - walk-forward IC history and a full-sample IC heatmap;
+   - contribution by decision, positions over time, and risk used vs budget.
 
 ---
 
