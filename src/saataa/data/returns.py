@@ -44,8 +44,13 @@ def ust2y_yield(raw: pd.DataFrame) -> pd.Series:
     return interp
 
 
-def build_asset_returns(universe: dict, raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return (returns, source) where source marks each month as 'etf' or 'proxy'."""
+def build_asset_returns(universe: dict, raw: pd.DataFrame,
+                        long_history: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (returns, source) where source marks each month as 'etf', 'proxy' or 'long_proxy'.
+
+    long_history=True additionally fills months before the ETF/backfill with the asset's `long_history` fund
+    (SAA long-window risk estimates and stress tests only; the TAA never uses it).
+    """
     cash = cash_return(raw["^IRX"])
     yield_series = {"UST2Y": ust2y_yield(raw)}
     rets, src = {}, {}
@@ -79,8 +84,19 @@ def build_asset_returns(universe: dict, raw: pd.DataFrame) -> tuple[pd.DataFrame
             before = combined.index < first_etf
             combined[before] = proxy[before]
             is_etf = pd.Series(~before, index=raw.index)
+        label = np.where(combined.isna(), "", np.where(is_etf, "etf", "proxy"))
+        lh = a.get("long_history")
+        if long_history and lh:
+            if lh["ticker"] not in raw:
+                raise KeyError(f"Long-history proxy {lh['ticker']} for {a['id']} is missing from the price data.")
+            fund = raw[lh["ticker"]].pct_change(fill_method=None).where(raw[lh["ticker"]].shift(1).notna())
+            gap = combined.isna() & fund.notna()
+            first = combined.first_valid_index()
+            gap &= combined.index < first if first is not None else gap
+            combined = combined.where(~gap, fund)
+            label = np.where(gap, "long_proxy", label)
         rets[a["id"]] = combined
-        src[a["id"]] = np.where(combined.isna(), "", np.where(is_etf, "etf", "proxy"))
+        src[a["id"]] = label
     returns = pd.DataFrame(rets)
     source = pd.DataFrame(src, index=raw.index)
     return returns, source

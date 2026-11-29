@@ -1,12 +1,21 @@
 {
   "as_of": "2026-10-31",
-  "inputs_snapshot": "2026-10-31",
+  "inputs_snapshot": "2026-10-31_2",
   "inputs_manifest": {
     "as_of": "2026-10-31",
-    "created": "2026-11-29 20:21",
+    "created": "2026-11-29 21:04",
     "fred_last_dates": {
       "DTB3": "2026-10-31",
       "THREEFYTP10": "2026-10-31",
+      "THREEFYTP1": "2026-10-31",
+      "THREEFYTP2": "2026-10-31",
+      "THREEFYTP3": "2026-10-31",
+      "THREEFYTP4": "2026-10-31",
+      "THREEFYTP5": "2026-10-31",
+      "THREEFYTP6": "2026-10-31",
+      "THREEFYTP7": "2026-10-31",
+      "THREEFYTP8": "2026-10-31",
+      "THREEFYTP9": "2026-10-31",
       "DGS2": "2026-10-31",
       "DGS5": "2026-10-31",
       "DGS10": "2026-10-31",
@@ -17,14 +26,36 @@
       "BAMLH0A0HYM2EY": "2026-10-31",
       "BAMLEMCBPIEY": "2026-10-31"
     },
-    "note": "First snapshot, made from the existing cache. Yahoo P/E values are those behind the Phase 1 results committed in Nov 2026 (restored on 2026-11-29 after a cache refresh had replaced them)."
+    "note": "Extension of snapshot 2026-10-31: same data, plus inputs added since."
   },
-  "cov_window": "2016-11 to 2026-10",
+  "cov_window": "2016-11 to 2026-10 (50%) + 2006-11 to 2026-10 (50%)",
+  "cov_windows": [
+    {
+      "window_months": 120,
+      "start": "2016-11",
+      "end": "2026-10",
+      "shrinkage_intensity": 0.06621073957648053,
+      "weight": 0.5
+    },
+    {
+      "window_months": 240,
+      "start": "2006-11",
+      "end": "2026-10",
+      "shrinkage_intensity": 0.055747443240153856,
+      "weight": 0.5
+    }
+  ],
+  "long_proxy_months": {
+    "glb_agg": "1993-01 to 2013-06",
+    "tips": "2000-07 to 2003-12",
+    "hy": "1985-02 to 2007-04",
+    "emd": "1993-06 to 2007-12"
+  },
   "cash_rate": 4.0311,
   "cash_method": "10Y yield \u2212 10Y term premium (market-implied 10Y average)",
   "cash_inputs": "10Y 4.94% \u2212 term premium 0.91%",
-  "delta": 3.340484301301155,
-  "market_vol": 8.980733718255964,
+  "delta": 3.3233787141276028,
+  "market_vol": 9.026957978779464,
   "market_sharpe": 0.3,
   "blend_equilibrium_weight": 0.5,
   "factor_window": "2016-11 to 2026-10",
@@ -51,7 +82,7 @@
         "Gold: risk budget (7% of risk)",
         "Commodities: risk budget (3% of risk)",
         "Diversifiers: total risk budget (10%)",
-        "Government Bonds: minimum (55%)",
+        "Cash: maximum (5%)",
         "Volatility = reference portfolio volatility"
       ],
       "iterations": 4,
@@ -105,11 +136,10 @@
     "growth": {
       "binding": [
         "Gold: weight cap (10%)",
-        "Commodities: weight cap (5%)",
-        "Government Bonds: minimum (5%)",
+        "Commodities: risk budget (3% of risk)",
         "Volatility = reference portfolio volatility"
       ],
-      "iterations": 3,
+      "iterations": 4,
       "limits": {
         "equities": [
           0.65,
@@ -131,5 +161,5 @@
       "converged": true
     }
   },
-  "generated": "2026-11-29 20:21"
+  "generated": "2026-11-29 21:09"
 }

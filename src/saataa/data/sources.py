@@ -94,16 +94,29 @@ def yahoo_monthly(tickers: list[str], refresh: bool = False) -> pd.DataFrame:
     cached = _read_cache("yahoo_monthly", refresh)
     if cached is not None and set(tickers) <= set(cached.columns):
         return cached[tickers]
+    if is_frozen():
+        missing = sorted(set(tickers) - set(cached.columns)) if cached is not None else tickers
+        raise FileNotFoundError(f"Snapshot has no Yahoo prices for {missing}. "
+                                "Create a new snapshot: python scripts/snapshot_inputs.py")
+    if cached is not None:
+        # Add only the missing tickers and cut them at the cached last month, so existing prices stay unchanged.
+        missing = sorted(set(tickers) - set(cached.columns))
+        new = _yahoo_download(missing).reindex(cached.index)
+        monthly = pd.concat([cached, new], axis=1)
+    else:
+        monthly = _yahoo_download(tickers)
+    _write_cache("yahoo_monthly", monthly)
+    return monthly[tickers]
+
+
+def _yahoo_download(tickers: list[str]) -> pd.DataFrame:
     import yfinance as yf
 
     raw = yf.download(tickers, start="1985-01-01", interval="1d", auto_adjust=True,
                       progress=False, threads=True)["Close"]
     if isinstance(raw, pd.Series):
         raw = raw.to_frame(tickers[0])
-    monthly = raw.resample("ME").last()
-    monthly = _drop_incomplete_month(monthly)
-    _write_cache("yahoo_monthly", monthly)
-    return monthly[tickers]
+    return _drop_incomplete_month(raw.resample("ME").last())
 
 
 def ken_french_market(region: str, refresh: bool = False) -> pd.DataFrame:

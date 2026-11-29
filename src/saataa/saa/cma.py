@@ -30,21 +30,58 @@ def split_matrix(blocks: dict, adjusted: bool = True) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------------------------- risk
-def covariance(excess: pd.DataFrame, window: int) -> pd.DataFrame:
-    """Annualised covariance of monthly excess returns over the last `window` months.
+def covariance_with_info(excess: pd.DataFrame, window: int,
+                         require_full: bool = False) -> tuple[pd.DataFrame, dict]:
+    """Annualised covariance of monthly excess returns over the last `window` months, plus window details.
 
     Ledoit-Wolf shrinkage is applied to the *correlation* matrix (standardised returns), then each asset's own
     volatility is restored. Shrinking the raw covariance toward a common variance would distort low-volatility
-    assets (e.g. short Treasuries) and understate their correlations.
+    assets (e.g. short Treasuries) and understate their correlations. require_full: raise if fewer than `window`
+    months of common history (SAA windows); the TAA passes shorter histories on purpose.
     """
     x = excess.dropna().iloc[-window:]
+    if require_full and len(x) < window:
+        raise ValueError(f"Only {len(x)} months of common history for a {window}-month covariance window.")
     sd = x.std(ddof=1).values
     z = (x - x.mean()) / sd
     lw = LedoitWolf(assume_centered=True).fit(z.values)
     c = lw.covariance_
     d = np.sqrt(np.diag(c))
     corr = c / np.outer(d, d)
-    return pd.DataFrame(corr * np.outer(sd, sd) * 12, index=x.columns, columns=x.columns)
+    cov = pd.DataFrame(corr * np.outer(sd, sd) * 12, index=x.columns, columns=x.columns)
+    fmt = lambda d: f"{d:%Y-%m}" if hasattr(d, "strftime") else str(d)
+    return cov, {"window_months": window, "start": fmt(x.index[0]), "end": fmt(x.index[-1]),
+                 "shrinkage_intensity": float(lw.shrinkage_)}
+
+
+def covariance(excess: pd.DataFrame, window: int, require_full: bool = False) -> pd.DataFrame:
+    return covariance_with_info(excess, window, require_full)[0]
+
+
+def blended_covariance(excess: pd.DataFrame, windows: list[int],
+                       weights: list[float]) -> tuple[pd.DataFrame, list[dict]]:
+    """Weighted average of covariances estimated over several look-back windows (e.g. 10y and 20y)."""
+    if len(windows) != len(weights) or abs(sum(weights) - 1) > 1e-9:
+        raise ValueError("covariance windows and weights must have equal length and weights must sum to 1.")
+    parts = [covariance_with_info(excess, w, require_full=True) for w in windows]
+    cov = sum(wt * c for wt, (c, _) in zip(weights, parts))
+    return cov, [dict(info, weight=wt) for wt, (_, info) in zip(weights, parts)]
+
+
+def shift_correlation(cov: pd.DataFrame, group_a: list[str], group_b: list[str], delta: float) -> pd.DataFrame:
+    """Sensitivity: add `delta` to every correlation between group_a and group_b (e.g. equities vs government
+    bonds), keep volatilities, and repair positive definiteness by clipping eigenvalues."""
+    sd = np.sqrt(np.diag(cov.values))
+    corr = pd.DataFrame(cov.values / np.outer(sd, sd), index=cov.index, columns=cov.columns)
+    for a in group_a:
+        for b in group_b:
+            if a in corr.index and b in corr.index:
+                corr.loc[a, b] = corr.loc[b, a] = float(np.clip(corr.loc[a, b] + delta, -0.99, 0.99))
+    vals, vecs = np.linalg.eigh(corr.values)
+    c = vecs @ np.diag(np.clip(vals, 1e-6, None)) @ vecs.T
+    d = np.sqrt(np.diag(c))
+    c = c / np.outer(d, d)
+    return pd.DataFrame(c * np.outer(sd, sd), index=cov.index, columns=cov.columns)
 
 
 # --------------------------------------------------------------------------------------------- equilibrium
@@ -115,6 +152,38 @@ def yahoo_trailing_pe(tickers: dict, max_age_hours: float = 24) -> dict:
     return out
 
 
+def _modified_duration(yield_pct: float, maturity: float) -> float:
+    """Modified duration of a semi-annual par bond (numerical)."""
+    from saataa.data.returns import par_bond_price
+    y, h = yield_pct / 100, 1e-4
+    up, dn = par_bond_price(y, y + h, maturity), par_bond_price(y, y - h, maturity)
+    return float(-(up - dn) / (2 * h))
+
+
+def term_premium(fred: dict, maturity: float, long_cap_pp: float) -> tuple[float, str]:
+    """Kim-Wright term premium (%) at `maturity` years, with a description of how it was obtained.
+
+    1-10Y: linear interpolation of the published 1..10-year premia. Beyond 10Y: the 10Y premium scaled by modified
+    duration relative to a 10Y bond (compensation per unit of duration risk), capped at 10Y premium + long_cap_pp.
+    """
+    curve = {m: fred[f"term_premium_{m}y"] for m in range(1, 10)}
+    curve[10] = fred["term_premium_10y"]
+    if maturity <= 1:
+        return curve[1], f"1Y term premium {curve[1]:.2f}%"
+    if maturity <= 10:
+        lo, hi = int(np.floor(maturity)), int(np.ceil(maturity))
+        tp = curve[lo] if lo == hi else curve[lo] + (curve[hi] - curve[lo]) * (maturity - lo)
+        how = f"{maturity:g}Y term premium {tp:.2f}%" + ("" if lo == hi else f" (interp. {lo}Y {curve[lo]:.2f}%, {hi}Y {curve[hi]:.2f}%)")
+        return tp, how
+    y_m = fred["ust_10y"] + (fred["ust_30y"] - fred["ust_10y"]) * (maturity - 10) / 20
+    ratio = _modified_duration(y_m, maturity) / _modified_duration(fred["ust_10y"], 10)
+    raw = curve[10] * ratio
+    tp = min(raw, curve[10] + long_cap_pp)
+    capped = " capped" if tp < raw else ""
+    return tp, (f"{maturity:g}Y term premium {tp:.2f}% = 10Y {curve[10]:.2f}% x duration ratio {ratio:.2f}{capped} "
+                "(extrapolated, flag)")
+
+
 CASH_METHODS = {
     "yield_minus_term_premium": "10Y yield − 10Y term premium (market-implied 10Y average)",
     "tbill": "Today's 3-month T-bill",
@@ -153,20 +222,30 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
     src_fred = f"FRED, {asof}"
     rows = {}
 
-    def add(aid, value, method, inputs, source, verify=False):
-        rows[aid] = {"conditional": value, "method": method, "inputs": inputs, "source": source, "verify": verify}
+    def add(aid, value, method, inputs, source, verify=False, cross_check=""):
+        rows[aid] = {"conditional": value, "method": method, "inputs": inputs, "source": source, "verify": verify,
+                     "cross_check": cross_check}
 
     add("cash", cash, f"Expected average cash rate: {cash_label}", cash_inputs,
         src_fred + (" (Kim-Wright term premium)" if "term premium" in cash_label else ""))
-    add("ust_short", y2, "Yield at matching maturity", f"2Y = {y2:.2f}%", src_fred)
-    y85 = y5 + (y10 - y5) * (8.5 - 5) / 5
-    add("ust_int", y85, "Yield at matching maturity (8.5Y, interpolated)", f"5Y {y5:.2f}%, 10Y {y10:.2f}%", src_fred)
-    y25 = y10 + (y30 - y10) * (25 - 10) / 20
-    add("ust_long", y25, "Yield at matching maturity (25Y, interpolated)", f"10Y {y10:.2f}%, 30Y {y30:.2f}%", src_fred)
-    add("tips", fred["real_10y"] + be, "Real yield + breakeven inflation",
-        f"10Y real {fred['real_10y']:.2f}% + breakeven {be:.2f}%", src_fred)
+    # Government bonds: expected cash + term premium at the bond's maturity (consistent with the cash rule).
+    mats, cap = c["bond_maturity_years"], c["long_cap_pp"]
+    mat = {k: (v["value"] if isinstance(v, dict) else v) for k, v in mats.items()}
+    src_tp = src_fred + " (Kim-Wright term premia)"
+    yields = {"ust_short": y2, "ust_int": y5 + (y10 - y5) * (8.5 - 5) / 5, "ust_long": y10 + (y30 - y10) * (25 - 10) / 20}
+    for aid, label in (("ust_short", "Treasury"), ("ust_int", "Treasury"), ("ust_long", "Treasury")):
+        tp, how = term_premium(fred, mat[aid], cap)
+        add(aid, cash + tp, "Expected cash + term premium at maturity", how, src_tp,
+            cross_check=f"yield − cash = {yields[aid] - cash:+.2f}%")
+    tp, how = term_premium(fred, mat["tips"], cap)
+    add("tips", cash + tp, "Expected cash + term premium (zero inflation risk premium assumed)", how, src_tp,
+        verify=mats["tips"].get("verify", False) if isinstance(mats["tips"], dict) else False,
+        cross_check=f"real yield + breakeven − cash = {fred['real_10y'] + be - cash:+.2f}%")
+    tp, how = term_premium(fred, mat["glb_agg"], cap)
     g = man["glb_agg_hedged_yield"]
-    add("glb_agg", g["value"], "USD-hedged yield (manual)", f"{g['value']:.2f}%", g["source"], g.get("verify", False))
+    add("glb_agg", cash + tp, "USD cash + term premium at duration (foreign term premium = US, assumed)", how,
+        src_tp, verify=mats["glb_agg"].get("verify", False) if isinstance(mats["glb_agg"], dict) else False,
+        cross_check=f"previous manual hedged yield {g['value']:.2f}% − cash = {g['value'] - cash:+.2f}%")
     for aid, key in (("ig", "ig_yield"), ("hy", "hy_yield"), ("emd", "em_yield")):
         add(aid, fred[key] - loss[aid], "Effective yield − expected credit losses",
             f"yield {fred[key]:.2f}% − losses {loss[aid]:.2f}%", f"ICE BofA via {src_fred}")
@@ -192,9 +271,19 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
 
 
 def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: dict, fred_dates: dict,
-              pe: dict, cash_method: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """W_mkt: market-cap (unadjusted) split matrix, used to build the equilibrium market portfolio."""
-    cov = covariance(excess, cfg_cma["covariance"]["window_months"])
+              pe: dict, cash_method: str | None = None,
+              cov: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Blend equilibrium and conditional expected excess returns (both arithmetic) and return (cma, cov, info).
+
+    W_mkt: market-cap (unadjusted) split matrix for the equilibrium market portfolio. `excess` should include the
+    long-history proxies so the 20-year window is available. `cov` overrides the covariance (sensitivities).
+    Conditional returns from yields and earnings yields are compound (geometric) returns; they are converted to
+    arithmetic by adding half the variance before blending with the (arithmetic) equilibrium returns.
+    """
+    cc = cfg_cma["covariance"]
+    cov_windows = None
+    if cov is None:
+        cov, cov_windows = blended_covariance(excess, cc["windows_months"], cc["window_weights"])
     eq = cfg_cma["equilibrium"]
     pi, info = equilibrium_excess(cov, W_mkt, eq["market_block_weights"], eq["market_sharpe"])
     cond = conditional_returns(cfg_cma, fred, fred_dates, pe, cash_method)
@@ -202,19 +291,24 @@ def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: di
     cash = float(cond.loc["cash", "conditional"])
     t = cond.reindex(cov.index).copy()
     t["equilibrium_excess"] = pi
-    t["blended_excess"] = w * pi + (1 - w) * t["conditional_excess"]
+    half_var = pd.Series(np.diag(cov) / 2 * 100, index=cov.index)          # sigma^2 / 2, in percent
     eq_only = [a for a in cfg_cma.get("equilibrium_only", []) if a in t.index]
+    t["arith_adjustment"] = half_var.where(~t.index.isin(eq_only), 0.0)
+    t["conditional_excess_arith"] = t["conditional_excess"] + t["arith_adjustment"]
+    t["blended_excess"] = w * pi + (1 - w) * t["conditional_excess_arith"]
     t.loc[eq_only, "blended_excess"] = pi[eq_only]
     t["blend_rule"] = np.where(t.index.isin(eq_only), "Equilibrium only (no valuation anchor)",
                                f"{w:.0%} equilibrium + {1 - w:.0%} conditional")
     t["equilibrium"] = cash + pi
     t["blended"] = cash + t["blended_excess"]
     t["volatility"] = np.sqrt(np.diag(cov)) * 100
+    t["blended_geometric"] = t["blended"] - half_var                         # compound-return equivalent
     cash_row = cond.loc[["cash"]].assign(equilibrium_excess=0.0, blended_excess=0.0, equilibrium=cash,
                                           blended=cash, volatility=0.0, conditional_excess=0.0,
-                                          blend_rule="Cash rate")
+                                          arith_adjustment=0.0, conditional_excess_arith=0.0,
+                                          blended_geometric=cash, blend_rule="Cash rate")
     t = pd.concat([t, cash_row])
     method = cash_method or cfg_cma["conditional"].get("cash_rate_method", "yield_minus_term_premium")
     info.update({"cash_rate": cash, "cash_method": CASH_METHODS[method], "cash_inputs": cond.loc["cash", "inputs"],
-                 "blend_equilibrium_weight": w, "fred_dates": fred_dates})
+                 "blend_equilibrium_weight": w, "fred_dates": fred_dates, "cov_windows": cov_windows})
     return t, cov, info

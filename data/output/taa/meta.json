@@ -1,5 +1,5 @@
 {
-  "inputs_snapshot": "2026-10-31",
+  "inputs_snapshot": "2026-10-31_2",
   "as_of": "2026-10-31",
   "ic_used": {
     "momentum": 0.08752138070920994,
@@ -9,9 +9,9 @@
   },
   "te_budget": 0.02,
   "live_te": {
-    "conservative": 0.010884848304079535,
-    "balanced": 0.011060631930271608,
-    "growth": 0.010779001607594001
+    "conservative": 0.01088484830289228,
+    "balanced": 0.010884848705580288,
+    "growth": 0.010235700761002803
   },
   "overlay": {},
   "carry_notes": {
@@ -27,5 +27,5 @@
     "fin_conditions": "Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)",
     "risk_sentiment": "Risk sentiment (VIX, 3m change; up = more fear)"
   },
-  "generated": "2026-11-29 20:23"
+  "generated": "2026-11-29 21:09"
 }

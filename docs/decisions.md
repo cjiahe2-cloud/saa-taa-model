@@ -39,13 +39,19 @@ Status: **Decided** = fixed and in use. **Proposed** = to be confirmed before th
 | 2026-11-22 | Market portfolio | Equities 50%, government bonds 33%, credit 17% | Approximate investable global market | Decided |
 | 2026-11-22 | Cash rate | 10Y Treasury yield − 10Y Kim-Wright term premium (expected 10-year average) | Horizon-consistent cash | Decided |
 | 2026-11-29 | Market-cap splits for equilibrium | Unadjusted (pure market-cap); `adjustment` changes holdings only | Review M5 | Decided |
-| 2026-11-29 | Government bond excess return | Maturity-matched Kim-Wright term premium (THREEFYTP1..10), interpolated; 25Y extrapolated from 10Y with a cap and flagged; "yield − cash" and ACM shown as cross-checks | Consistent with the cash rule; avoids double counting (design review Q3) | Proposed |
-| 2026-11-29 | Arithmetic vs geometric | Conditional (compound) leg converted to arithmetic (+σ²/2) before blending | Review I1 | Proposed |
-| 2026-11-29 | Unhedged foreign equities | Constant real exchange rates (relative PPP) | Already implied by adding US inflation to foreign earnings yields | Proposed |
-| 2026-11-29 | Hedged foreign bonds | USD expected cash + term premium at the fund's duration (foreign term premium = US, disclosed); spot hedge carry shown beside it | Spot carry is a 1-year number, not a 10-year one | Proposed |
-| 2026-11-29 | US equity valuation change | Partial CAPE reversion to a pre-declared anchor (30-year median, half reversion over 10 years, capped at ±1pp a year); ex-US zero | Only the US has free CAPE history | Proposed |
-| 2026-11-29 | Covariance base case | Equal-weight average of 10-year and 20-year windows; sensitivities: each window alone, stock-bond correlation ±0.3 | One 10-year regime is fragile (review I5) | Proposed |
+| 2026-11-29 | Government bond excess return | Maturity-matched Kim-Wright term premium (THREEFYTP1..10), interpolated; 25Y extrapolated from 10Y with a cap and flagged; "yield − cash" shown as cross-check (ACM: not yet) | Consistent with the cash rule; avoids double counting (design review Q3) | Decided (2026-11-29) |
+| 2026-11-29 | Arithmetic vs geometric | Conditional (compound) leg converted to arithmetic (+σ²/2) before blending | Review I1 | Decided (2026-11-29) |
+| 2026-11-29 | Unhedged foreign equities | Constant real exchange rates (relative PPP) | Already implied by adding US inflation to foreign earnings yields | Decided (2026-11-29) |
+| 2026-11-29 | Hedged foreign bonds | USD expected cash + term premium at the fund's duration (foreign term premium = US, disclosed); spot hedge carry shown beside it | Spot carry is a 1-year number, not a 10-year one | Decided (2026-11-29) |
+| 2026-11-29 | US equity valuation change | Partial CAPE reversion to a pre-declared anchor (30-year median, half reversion over 10 years, capped at ±1pp a year); ex-US zero | Only the US has free CAPE history | Decided (2026-11-29) |
+| 2026-11-29 | Covariance base case | Equal-weight average of 10-year and 20-year windows; sensitivities: each window alone, stock-bond correlation ±0.3 | One 10-year regime is fragile (review I5) | Decided (2026-11-29) |
 | 2026-11-29 | Covariance shrinkage | Ledoit-Wolf on correlations toward identity (unchanged); report fitted intensity | Constant-correlation target is wrong for stock-bond pairs | Decided |
+| 2026-11-29 | 25Y bond term premium | 10Y premium × (25Y / 10Y modified duration), capped at 10Y premium + 1pp; flagged as extrapolation | Kim-Wright stops at 10Y; compensation per unit of duration risk | Decided |
+| 2026-11-29 | TIPS expected return | USD cash + term premium at ~7Y duration (zero inflation risk premium); "real yield + breakeven" as cross-check | Consistent with nominal bonds; breakevens include a risk premium | Decided |
+| 2026-11-29 | Bond durations | TIPS ~7Y, BNDX ~8Y (approximate, verify against factsheets) | Needed for the term premium | Decided (verify values) |
+| 2026-11-29 | 20-year covariance history | Long-running mutual funds before ETF inception, SAA risk only (never TAA): PFORX (glb_agg), VIPSX (TIPS), VWEHX (HY), FNMIX (EM debt). Actively managed and net of fees: approximations | Needed for 20 years of common history (BNDX starts 2013) | Decided |
+| 2026-11-29 | Stage B1 inputs | Snapshot `2026-10-31_2` = `2026-10-31` plus the new series only (term premia 1–9Y, the four funds); all existing data unchanged | Separates method changes from data changes | Decided |
+| 2026-11-29 | Credit weight | Left to the optimiser (no minimum). After B1 it is 0%: credit ≈ 0.27 equities + 1.08 government bonds + own risk, and that equity/bond copy is expected to earn ~0.2% more. Weight is fragile (5% with stock-bond correlation +0.3); Stage C weight-uncertainty exhibit to show it | No policy override without a stated reason | Decided |
 
 ## Construction (Stage C)
 

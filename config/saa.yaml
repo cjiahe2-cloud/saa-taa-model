@@ -89,8 +89,11 @@ cma:
   blend_equilibrium_weight: 0.5      # expected return = w * equilibrium + (1 - w) * conditional
   equilibrium_only: [gold, commod]   # no valuation anchor (no income) -> rely on equilibrium return alone
   covariance:
-    window_months: 120               # last 10 years of monthly excess returns
-    shrinkage: ledoit_wolf
+    window_months: 120               # legacy single window (kept for reference; base case below)
+    windows_months: [120, 240]       # base case: equal-weight average of the 10y and 20y covariances (decisions.md)
+    window_weights: [0.5, 0.5]
+    stock_bond_corr_shift: 0.3       # sensitivity: equity-govt bond correlations shifted by +/- this amount
+    # shrinkage: Ledoit-Wolf on the correlation matrix toward identity (fitted intensity reported in meta.json)
   equilibrium:
     market_sharpe: 0.30              # assumed Sharpe ratio of the global market portfolio -> sets risk aversion
     market_block_weights:            # approximate investable global market portfolio (verify)
@@ -108,10 +111,31 @@ cma:
     #   ust_2y                   : 2-year yield (covers only 2 years; includes a term premium)
     #   manual                   : cash_rate_manual below
     cash_rate_method: yield_minus_term_premium
+    # Government bond expected excess return = Kim-Wright term premium at the bond's maturity (decisions.md).
+    # Consistent with the cash rule (10Y yield - 10Y term premium). Maturities beyond 10Y: term premium scaled by
+    # duration relative to the 10Y, capped at the 10Y premium + long_cap_pp (flagged as an extrapolation).
+    # TIPS: same premium (assumes zero inflation risk premium). Hedged ex-US bonds: USD cash + term premium at
+    # their duration (assumes the foreign term premium equals the US one).
+    bond_maturity_years:
+      ust_short: 2
+      ust_int: 8.5
+      ust_long: 25
+      tips: {value: 7.0, source: "Approx. effective duration of US TIPS ETFs (verify)", verify: true}
+      glb_agg: {value: 8.0, source: "Approx. effective duration of BNDX (verify)", verify: true}
+    long_cap_pp: 1.0
     cash_rate_manual: 3.50
     fred:
       tbill_3m: DTB3
       term_premium_10y: THREEFYTP10  # Kim-Wright 10Y term premium (Federal Reserve Board)
+      term_premium_1y: THREEFYTP1    # Kim-Wright term premia, 1-9Y (for government bond expected returns)
+      term_premium_2y: THREEFYTP2
+      term_premium_3y: THREEFYTP3
+      term_premium_4y: THREEFYTP4
+      term_premium_5y: THREEFYTP5
+      term_premium_6y: THREEFYTP6
+      term_premium_7y: THREEFYTP7
+      term_premium_8y: THREEFYTP8
+      term_premium_9y: THREEFYTP9
       ust_2y: DGS2
       ust_5y: DGS5
       ust_10y: DGS10
@@ -129,7 +153,7 @@ cma:
       real_growth: 0.5               # % per year, on top of inflation
     # Manual inputs. Yahoo trailing P/E is used for equities when available; anything listed here overrides it.
     manual:
-      glb_agg_hedged_yield: {value: 4.50, source: "Estimate: ex-US aggregate yield + USD hedge carry", verify: true}
+      glb_agg_hedged_yield: {value: 4.50, source: "Estimate: ex-US aggregate yield + USD hedge carry (cross-check only since Stage B1)", verify: true}
       reits_dividend_yield: {value: 3.6, source: "Yahoo VNQ yield (Nov 2026)", verify: true}
       equity_pe_override: {}         # e.g. {us_eq: 22.0}; empty = use Yahoo trailing P/E
 
