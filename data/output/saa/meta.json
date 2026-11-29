@@ -1,5 +1,24 @@
 {
   "as_of": "2026-10-31",
+  "inputs_snapshot": "2026-10-31",
+  "inputs_manifest": {
+    "as_of": "2026-10-31",
+    "created": "2026-11-29 20:21",
+    "fred_last_dates": {
+      "DTB3": "2026-10-31",
+      "THREEFYTP10": "2026-10-31",
+      "DGS2": "2026-10-31",
+      "DGS5": "2026-10-31",
+      "DGS10": "2026-10-31",
+      "DGS30": "2026-10-31",
+      "DFII10": "2026-10-31",
+      "T10YIE": "2026-10-31",
+      "BAMLC0A0CMEY": "2026-10-31",
+      "BAMLH0A0HYM2EY": "2026-10-31",
+      "BAMLEMCBPIEY": "2026-10-31"
+    },
+    "note": "First snapshot, made from the existing cache. Yahoo P/E values are those behind the Phase 1 results committed in Nov 2026 (restored on 2026-11-29 after a cache refresh had replaced them)."
+  },
   "cov_window": "2016-11 to 2026-10",
   "cash_rate": 4.0311,
   "cash_method": "10Y yield \u2212 10Y term premium (market-implied 10Y average)",
@@ -53,7 +72,8 @@
           0.0,
           0.05
         ]
-      }
+      },
+      "converged": true
     },
     "balanced": {
       "binding": [
@@ -79,7 +99,8 @@
           0.0,
           0.05
         ]
-      }
+      },
+      "converged": true
     },
     "growth": {
       "binding": [
@@ -106,8 +127,9 @@
           0.0,
           0.05
         ]
-      }
+      },
+      "converged": true
     }
   },
-  "generated": "2026-11-29 19:08"
+  "generated": "2026-11-29 20:21"
 }

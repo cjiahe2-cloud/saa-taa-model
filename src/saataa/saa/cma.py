@@ -11,16 +11,20 @@ import numpy as np
 import pandas as pd
 from sklearn.covariance import LedoitWolf
 
-from saataa.config import CACHE_DIR
 from saataa.data import sources
 
 
 # --------------------------------------------------------------------------------------------- blocks
-def split_matrix(blocks: dict) -> pd.DataFrame:
-    """Assets x blocks matrix of Stage-1 weights (market-cap split x adjustment, renormalised per block)."""
+def split_matrix(blocks: dict, adjusted: bool = True) -> pd.DataFrame:
+    """Assets x blocks matrix of Stage-1 weights (market-cap split x adjustment, renormalised per block).
+
+    adjusted=False gives pure market-cap splits: used for the equilibrium market portfolio, so that liquidity or
+    client-preference adjustments change what is held but not the market's implied returns.
+    """
     cols = {}
     for b, spec in blocks.items():
-        s = pd.Series({a: v["split"] * v.get("adjustment", 1.0) for a, v in spec["assets"].items()})
+        s = pd.Series({a: v["split"] * (v.get("adjustment", 1.0) if adjusted else 1.0)
+                       for a, v in spec["assets"].items()})
         cols[b] = s / s.sum()
     return pd.DataFrame(cols).fillna(0.0)
 
@@ -58,19 +62,42 @@ def equilibrium_excess(cov: pd.DataFrame, W: pd.DataFrame, market_block_weights:
 
 # --------------------------------------------------------------------------------------------- conditional
 def latest_fred(series: dict) -> tuple[dict, dict]:
-    vals, dates = {}, {}
+    """Month-end values of the CMA input series, all taken at ONE common date.
+
+    The common as-of date is the earliest of the series' last month-ends, so a series published with a lag
+    (e.g. the term premium) is never combined with fresher yields. Returns ({key: value}, {key: date}); every
+    date equals the common as-of date. Each series' own last date is available via fred_last_dates().
+    """
+    data = {}
     for k, sid in series.items():
         s = sources.fred_series(sid)
         if s is None:
             raise RuntimeError("FRED_API_KEY not set: conditional CMAs need FRED yields (see .env.example).")
-        vals[k], dates[k] = float(s.iloc[-1]), f"{s.index[-1]:%Y-%m-%d}"
-    return vals, dates
+        data[k] = s.dropna()
+    as_of = min(s.index[-1] for s in data.values())
+    vals = {k: float(s.loc[:as_of].iloc[-1]) for k, s in data.items()}
+    return vals, {k: f"{as_of:%Y-%m-%d}" for k in data}
+
+
+def fred_last_dates(series: dict) -> dict:
+    """Each FRED series' own last available month-end (for the snapshot manifest)."""
+    out = {}
+    for k, sid in series.items():
+        s = sources.fred_series(sid)
+        out[sid] = None if s is None else f"{s.dropna().index[-1]:%Y-%m-%d}"
+    return out
 
 
 def yahoo_trailing_pe(tickers: dict, max_age_hours: float = 24) -> dict:
     """Trailing P/E per asset id from Yahoo (cached). Missing values are returned as None."""
-    path = CACHE_DIR / "yahoo_pe.json"
-    if path.exists() and (time.time() - path.stat().st_mtime) / 3600 < max_age_hours:
+    path = sources.cache_dir() / "yahoo_pe.json"
+    if sources.is_frozen():
+        cached = json.loads(path.read_text()) if path.exists() else {}
+        if not set(tickers) <= set(cached):
+            raise FileNotFoundError(f"P/E ratios missing from input snapshot {sources.cache_dir()}.")
+        return cached
+    fresh = (time.time() - path.stat().st_mtime) / 3600 < max_age_hours if path.exists() else False
+    if not sources.force_refresh() and path.exists() and (fresh or sources._STATE["ignore_expiry"]):
         cached = json.loads(path.read_text())
         if set(tickers) <= set(cached):
             return cached
@@ -83,7 +110,7 @@ def yahoo_trailing_pe(tickers: dict, max_age_hours: float = 24) -> dict:
             out[aid] = float(pe) if pe and 3 < pe < 80 else None
         except Exception:
             out[aid] = None
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out))
     return out
 
@@ -164,11 +191,12 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
     return df
 
 
-def build_cma(excess: pd.DataFrame, cfg_cma: dict, W: pd.DataFrame, fred: dict, fred_dates: dict,
+def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: dict, fred_dates: dict,
               pe: dict, cash_method: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """W_mkt: market-cap (unadjusted) split matrix, used to build the equilibrium market portfolio."""
     cov = covariance(excess, cfg_cma["covariance"]["window_months"])
     eq = cfg_cma["equilibrium"]
-    pi, info = equilibrium_excess(cov, W, eq["market_block_weights"], eq["market_sharpe"])
+    pi, info = equilibrium_excess(cov, W_mkt, eq["market_block_weights"], eq["market_sharpe"])
     cond = conditional_returns(cfg_cma, fred, fred_dates, pe, cash_method)
     w = cfg_cma["blend_equilibrium_weight"]
     cash = float(cond.loc["cash", "conditional"])

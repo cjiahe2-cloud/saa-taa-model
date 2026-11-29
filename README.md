@@ -16,7 +16,8 @@ interactive dashboard.
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
-Design details: [SPEC.md](SPEC.md).
+Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade for a sovereign-style fund
+([plan](docs/design/institutional-saa-plan.md), [decision log](docs/decisions.md)).
 
 ## How the SAA is built
 
@@ -94,9 +95,9 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 
 | Profile | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---|---|---|---|
-| Conservative | +0.59% | 1.30% | 0.45 | 57% |
+| Conservative | +0.63% | 1.31% | 0.48 | 58% |
 | Balanced | +0.64% | 1.36% | 0.47 | 58% |
-| Growth | +0.66% | 1.37% | 0.48 | 59% |
+| Growth | +0.61% | 1.35% | 0.45 | 58% |
 
 **What this shows:**
 - **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
@@ -119,13 +120,15 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate on macOS/Linux
 pip install -e ".[dev]"
 cp .env.example .env                                 # then add your free FRED_API_KEY (fred.stlouisfed.org)
-python scripts/run_saa.py                            # data -> CMAs -> SAA for all profiles
+python scripts/snapshot_inputs.py                    # download all inputs and freeze them in data/inputs/<as_of>/
+python scripts/run_saa.py                            # CMAs -> SAA for all profiles, from the latest snapshot
 python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
 pytest                                               # unit tests
 ```
 
-All settings live in [`config/saa.yaml`](config/saa.yaml) (profiles, block splits, CMA inputs, risk budgets, limits)
+Every run reads a frozen, dated input snapshot, so reruns give identical results; refresh the data by creating
+a new snapshot (`--snapshot NAME` picks an older one). All settings live in [`config/saa.yaml`](config/saa.yaml) (profiles, block splits, CMA inputs, risk budgets, limits)
 and [`config/taa.yaml`](config/taa.yaml) (decisions, signals, IC, tracking-error budget, discretionary overlay).
 
 ## Layout
@@ -134,10 +137,11 @@ and [`config/taa.yaml`](config/taa.yaml) (decisions, signals, IC, tracking-error
 config/saa.yaml       Phase 1 settings (profiles, blocks, CMAs, risk budgets, limits)
 config/taa.yaml       Phase 2 settings (decisions, signals, sizing, overlay)
 config/universe.yaml  assets, ETFs and historical proxies
-src/saataa/data       Yahoo / Ken French / FRED loaders, ETF + proxy return splicing
+src/saataa/data       Yahoo / Ken French / FRED loaders, dated input snapshots, ETF + proxy return splicing
 src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation)
 src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
 src/saataa/factors    four-factor model (factor risk report for the SAA; fuller use in Phase 3)
+scripts/snapshot_inputs.py  download and freeze all inputs (dated snapshot)
 scripts/run_saa.py    Phase 1 pipeline
 scripts/run_taa.py    Phase 2 pipeline (run after run_saa.py)
 app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks, TAA, TAA Backtest

@@ -4,7 +4,31 @@
 as_of_note: "Market-cap splits are approximate public figures rounded for readability (late 2026)."
 
 # ---------------------------------------------------------------------------------------------
-# Step 1 — Reference portfolios: equities + government bonds only, matched to risk tolerance
+# Investment policy (institutional SAA upgrade; see docs/decisions.md and docs/design/institutional-saa-plan.md)
+#   A sovereign-style fund using a reference-portfolio framework. The 65/35 reference follows the global
+#   equities / global bonds mix GIC has publicly disclosed for its Reference Portfolio; this model does not
+#   replicate any real fund's holdings or policy portfolio.
+#   Until Stage E, the pipeline still runs the three legacy `profiles` below; later stages switch to `reference`.
+# ---------------------------------------------------------------------------------------------
+investor:
+  name: "Sovereign-style fund (USD)"
+  base_currency: USD
+  objective: "Good long-term real returns above global inflation over a 20-year horizon, with risk anchored to the reference portfolio"
+  horizon_years: 20                  # objective horizon; CMAs cover 10 years (cma.horizon_years)
+  inflation_measure: "US CPI (proxy for global inflation, USD base); expected inflation from 10Y breakevens, Cleveland Fed EXPINF10YR as cross-check"
+  reference: {equities: 0.65, govt_bonds: 0.35}
+  sensitivity_references:            # reported in one table, not as client profiles
+    - {equities: 0.50, govt_bonds: 0.50}
+    - {equities: 0.80, govt_bonds: 0.20}
+  risk_anchor:                       # SAA constraints vs the reference (Stage C implements TE and beta)
+    max_volatility: reference
+    max_tracking_error: 0.02         # ex-ante TE of SAA vs reference; TAA has a further 2% vs the SAA
+    max_equity_beta: reference
+  constraints: "Long-only, no leverage, public markets only (private markets out of scope), no liabilities"
+  review_cycle: "Annual SAA review; CMA inputs refreshed via a new dated snapshot (scripts/snapshot_inputs.py)"
+
+# ---------------------------------------------------------------------------------------------
+# Step 1 — Reference portfolios (legacy three profiles, used until Stage E): equities + government bonds only
 # ---------------------------------------------------------------------------------------------
 profiles:
   conservative: {equities: 0.30, govt_bonds: 0.70}

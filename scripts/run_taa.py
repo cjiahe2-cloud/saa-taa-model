@@ -1,7 +1,7 @@
 """Phase 2 pipeline: signals -> walk-forward ICs -> live TAA tilts around the SAA -> walk-forward backtest.
 
 Run scripts/run_saa.py first (the TAA tilts around its SAA weights).
-Usage:  python scripts/run_taa.py [--refresh]
+Usage:  python scripts/run_taa.py [--snapshot NAME]   (inputs: latest snapshot from scripts/snapshot_inputs.py)
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from saataa.config import OUTPUT_DIR, load_universe, load_yaml
-from saataa.data import sources
+from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns
 from saataa.saa.cma import split_matrix
 from saataa.taa import signals as sg
@@ -23,28 +23,14 @@ OUT = OUTPUT_DIR / "taa"
 PROFILES = ["conservative", "balanced", "growth"]
 
 
-def load_fred(cfg: dict, refresh: bool) -> dict[str, pd.Series]:
-    ids = {s for spec in cfg["signals"]["carry"].values() for s in spec["plus"] + spec["minus"]}
-    ids |= {spec["series"] for spec in cfg["signals"]["macro"]["indicators"].values()}
-    ids |= {"CPIAUCSL"}
-    ids.discard("CPI_YOY")
-    fred = {}
-    for s in sorted(ids):
-        x = sources.fred_series(s, refresh=refresh)
-        if x is None:
-            raise SystemExit("FRED_API_KEY is not set: the TAA signals need FRED data (see README).")
-        fred[s] = x
-    # realised CPI inflation, lagged one month for publication delay
-    fred["CPI_YOY"] = (fred["CPIAUCSL"].pct_change(12, fill_method=None) * 100).shift(1)
-    return fred
-
-
-def main(refresh: bool = False) -> None:
+def main(snapshot_name: str | None = None) -> None:
+    snap = snapshot.activate(snapshot_name)
+    print(f"Inputs: snapshot {snap.name}")
     uni, saa_cfg, cfg = load_universe(), load_yaml("saa.yaml"), load_yaml("taa.yaml")
     tickers = sorted({a["ticker"] for a in uni["assets"]} | set(uni["factor_series"]))
-    raw = sources.yahoo_monthly(tickers, refresh=refresh)
+    raw = sources.yahoo_monthly(tickers)
     returns, _ = build_asset_returns(uni, raw)
-    fred = load_fred(cfg, refresh)
+    fred = sg.load_fred(cfg)
 
     W = split_matrix(saa_cfg["blocks"])
     returns = returns.reindex(columns=W.index)
@@ -141,6 +127,7 @@ def main(refresh: bool = False) -> None:
     pd.concat(te_hist).rename_axis("date").to_csv(OUT / "backtest_te.csv")
     P.to_csv(OUT / "pair_weights.csv")
     meta = {
+        "inputs_snapshot": snap.name,
         "as_of": f"{t_last:%Y-%m-%d}",
         "ic_used": ics_last,
         "te_budget": cfg["sizing"]["tracking_error"],
@@ -159,5 +146,5 @@ def main(refresh: bool = False) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--refresh", action="store_true", help="ignore cache and re-download data")
-    main(ap.parse_args().refresh)
+    ap.add_argument("--snapshot", default=None, help="input snapshot name in data/inputs (default: latest)")
+    main(ap.parse_args().snapshot)

@@ -6,6 +6,7 @@ Stage 2: diversifying alternatives sized by "maximise inclusion within a risk bu
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -25,13 +26,31 @@ class SAAResult:
     binding: list = field(default_factory=list)
     limits: dict = field(default_factory=dict)
     iterations: int = 0
+    converged: bool = True            # every solver call succeeded and the stage-2 loop met its tolerance
+
+
+def _solved(res) -> bool:
+    """SLSQP finished at an optimum. Exit mode 8 ('positive directional derivative for linesearch') means it
+    stalled at machine precision under the tight ftol used here; callers accept it only together with an explicit
+    feasibility check of the returned point."""
+    return bool(res.success) or getattr(res, "status", None) == 8
 
 
 def block_inputs(W: pd.DataFrame, cov: pd.DataFrame, mu_excess: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
-    """Block covariance (W' S W) and block expected excess return (W' mu). Cash has zero risk/excess."""
-    Wa = W.reindex(cov.index).fillna(0.0)
+    """Block covariance (W' S W) and block expected excess return (W' mu). Cash has zero risk/excess.
+
+    Every asset with a Stage-1 weight must have a covariance row and an expected return: a missing input is an
+    error, never silently treated as zero.
+    """
+    held = W.index[(W.abs() > 1e-12).any(axis=1)]
+    no_cov = [a for a in held if a not in cov.index]
+    mu = mu_excess.reindex(cov.index)
+    no_mu = [a for a in held if a in cov.index and pd.isna(mu[a])]
+    if no_cov or no_mu:
+        raise ValueError(f"Missing inputs for held assets: no covariance {no_cov}, no expected return {no_mu}")
+    Wa = W.reindex(cov.index).fillna(0.0)      # assets in cov but not in any block get zero weight
     Sb = Wa.T @ cov @ Wa
-    mub = Wa.T @ mu_excess.reindex(cov.index).fillna(0.0)
+    mub = Wa.T @ mu.fillna(0.0)                # only unheld assets can be NaN here (checked above)
     return Sb, mub
 
 
@@ -47,7 +66,7 @@ def _stats(w: pd.Series, Sb: pd.DataFrame, mub: pd.Series, cash: float) -> dict:
             "Sharpe": ex / (vol * 100) if vol > 0 else np.nan}
 
 
-def _size_diversifiers(core_mix: pd.Series, Sb, div_cfg: dict, div_ids: list[str]) -> pd.Series:
+def _size_diversifiers(core_mix: pd.Series, Sb, div_cfg: dict, div_ids: list[str]) -> tuple[pd.Series, bool]:
     """Largest diversifier weights whose risk shares stay within budgets and caps (core mix held fixed)."""
     caps = np.array([div_cfg[b]["max_weight"] for b in div_ids])
     budgets = np.array([div_cfg[b]["risk_budget"] for b in div_ids])
@@ -66,10 +85,12 @@ def _size_diversifiers(core_mix: pd.Series, Sb, div_cfg: dict, div_ids: list[str
             {"type": "ineq", "fun": lambda d: total_budget - shares(d).sum()}]
     res = minimize(lambda d: -d.sum(), np.full(len(div_ids), 0.01), bounds=[(0, c) for c in caps],
                    constraints=cons, method="SLSQP", options={"ftol": 1e-12, "maxiter": 300})
-    return pd.Series(np.clip(res.x, 0, caps), index=div_ids)
+    d = np.clip(res.x, 0, caps)
+    ok = _solved(res) and np.all(shares(d) <= budgets + 1e-6) and shares(d).sum() <= total_budget + 1e-6
+    return pd.Series(d, index=div_ids), ok
 
 
-def _core_mvo(d: pd.Series, Sb, mub, target_var: float, limits: dict, core_ids: list[str]) -> pd.Series:
+def _core_mvo(d: pd.Series, Sb, mub, target_var: float, limits: dict, core_ids: list[str]) -> tuple[pd.Series, bool]:
     """Max expected excess return over core blocks with diversifiers fixed; total variance <= target."""
     blocks = list(Sb.index)
     budget = 1 - d.sum()
@@ -97,15 +118,15 @@ def _core_mvo(d: pd.Series, Sb, mub, target_var: float, limits: dict, core_ids: 
     for i in var_order:                 # fill lowest-variance blocks first
         x[i] = min(bounds[i][1], x[i] + max(0.0, budget - x.sum()))
     starts.append(x)
-    best = None
+    best, best_ok = None, False
     for x0 in starts:
         res = minimize(lambda x: -m @ x, x0, bounds=bounds, constraints=cons, method="SLSQP",
                        options={"ftol": 1e-12, "maxiter": 1000})
         if feasible(res.x) and (best is None or m @ res.x > m @ best):
-            best = res.x
+            best, best_ok = res.x, _solved(res)
     if best is None:
         raise RuntimeError("Core mean-variance found no feasible solution: check block limits vs risk target.")
-    return pd.Series(best, index=core_ids)
+    return pd.Series(best, index=core_ids), best_ok
 
 
 def efficient_frontier(Sb: pd.DataFrame, mub: pd.Series, blocks: list[str], cash: float,
@@ -132,7 +153,8 @@ def efficient_frontier(Sb: pd.DataFrame, mub: pd.Series, blocks: list[str], cash
                      options={"ftol": 1e-12, "maxiter": 1000})
         x = np.clip(r.x, 0, None)
         x = x / x.sum()
-        if x @ S @ x <= v ** 2 * (1 + 1e-4):
+        within_caps = all(xi <= hi + 1e-6 for xi, (_, hi) in zip(x, bounds))
+        if _solved(r) and within_caps and x @ S @ x <= v ** 2 * (1 + 1e-4):
             rows.append({"vol": float(np.sqrt(x @ S @ x)) * 100, "expected_return": cash + float(m @ x),
                          **dict(zip(blocks, x))})
             x0 = x
@@ -168,16 +190,21 @@ def build_saa(profile: dict, W: pd.DataFrame, cov: pd.DataFrame, mu_excess: pd.S
 
     core_mix = ref[core_ids] / ref[core_ids].sum()
     w = ref.copy()
-    it = 0
+    it, done, solvers_ok = 0, False, True
     for it in range(1, stage2["max_iterations"] + 1):
-        d = _size_diversifiers(core_mix.reindex(blocks).fillna(0.0), Sb, stage2["diversifiers"], div_ids)
-        x = _core_mvo(d, Sb, mub, target_var, stage2["block_limits"], core_ids)
+        d, ok_d = _size_diversifiers(core_mix.reindex(blocks).fillna(0.0), Sb, stage2["diversifiers"], div_ids)
+        x, ok_x = _core_mvo(d, Sb, mub, target_var, stage2["block_limits"], core_ids)
         new = pd.Series(0.0, index=blocks)
         new[core_ids], new[div_ids] = x.values, d.values
         done = float(np.abs(new - w).max()) < stage2["tolerance"]
         w, core_mix = new, x / x.sum()
         if done:
+            solvers_ok = ok_d and ok_x          # judge the solvers on the final iteration
             break
+    converged = done and solvers_ok
+    if not converged:
+        warnings.warn(f"Stage 2 did not converge (loop converged: {done}, solvers OK: {solvers_ok}); "
+                      "risk budgets and limits are only guaranteed at convergence.", RuntimeWarning)
 
     # Reporting
     stats = pd.DataFrame({"Reference": _stats(ref, Sb, mub, cash), "SAA": _stats(w, Sb, mub, cash)})
@@ -210,4 +237,4 @@ def build_saa(profile: dict, W: pd.DataFrame, cov: pd.DataFrame, mu_excess: pd.S
     Wa = W.reindex(columns=blocks).fillna(0.0)
     return SAAResult(blocks=w, assets=Wa @ w, reference_blocks=ref, reference_assets=Wa @ ref,
                      stats=stats, risk_shares=rs, diversifiers=div, binding=binding, iterations=it,
-                     limits=stage2["block_limits"])
+                     limits=stage2["block_limits"], converged=converged)

@@ -1,6 +1,6 @@
 """Phase 1 pipeline: data -> CMAs -> two-stage hierarchical SAA per risk profile -> outputs for the dashboard.
 
-Usage:  python scripts/run_saa.py [--refresh]
+Usage:  python scripts/run_saa.py [--snapshot NAME]   (inputs: latest snapshot from scripts/snapshot_inputs.py)
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from saataa.config import OUTPUT_DIR, load_universe, load_yaml
-from saataa.data import sources
+from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns, cash_return
 from saataa.factors.exposures import estimate_factor_model, portfolio_factor_risk
 from saataa.factors.macro import build_macro_factors
@@ -36,18 +36,21 @@ def block_correlations(corr: pd.DataFrame, blocks: dict) -> pd.DataFrame:
     return out
 
 
-def main(refresh: bool = False) -> None:
+def main(snapshot_name: str | None = None) -> None:
+    snap = snapshot.activate(snapshot_name)
+    print(f"Inputs: snapshot {snap.name}")
     uni, cfg = load_universe(), load_yaml("saa.yaml")
     tickers = sorted({a["ticker"] for a in uni["assets"]} | set(uni["factor_series"]))
-    raw = sources.yahoo_monthly(tickers, refresh=refresh)
+    raw = sources.yahoo_monthly(tickers)
     returns, _ = build_asset_returns(uni, raw)
     excess = returns.drop(columns="cash").sub(cash_return(raw["^IRX"]), axis=0)
 
     W = split_matrix(cfg["blocks"])
+    W_mkt = split_matrix(cfg["blocks"], adjusted=False)    # equilibrium uses pure market-cap splits
     fred, fred_dates = latest_fred(cfg["cma"]["conditional"]["fred"])
     eq_tickers = {a["id"]: a["ticker"] for a in uni["assets"] if a["id"] in ("us_eq", "eu_eq", "jp_eq", "em_eq")}
     pe = yahoo_trailing_pe(eq_tickers)
-    cma, cov, info = build_cma(excess, cfg["cma"], W, fred, fred_dates, pe)
+    cma, cov, info = build_cma(excess, cfg["cma"], W_mkt, fred, fred_dates, pe)
     cov_full = cov.reindex(index=list(cov.index) + ["cash"], columns=list(cov.index) + ["cash"]).fillna(0.0)
     cash = info["cash_rate"]
 
@@ -59,7 +62,8 @@ def main(refresh: bool = False) -> None:
         stats.append(res.stats.assign(profile=p))
         shares.append(res.risk_shares.assign(profile=p))
         divs.append(res.diversifiers.assign(profile=p))
-        binding[p] = {"binding": res.binding, "iterations": res.iterations, "limits": res.limits}
+        binding[p] = {"binding": res.binding, "iterations": res.iterations, "limits": res.limits,
+                      "converged": res.converged}
         print(f"{p:13s} SAA vs ref: exp. return {res.stats.loc['Expected return', 'SAA']:.2f}% vs "
               f"{res.stats.loc['Expected return', 'Reference']:.2f}%, vol {res.stats.loc['Volatility', 'SAA']:.2f}%, "
               f"Sharpe {res.stats.loc['Sharpe', 'SAA']:.2f} vs {res.stats.loc['Sharpe', 'Reference']:.2f}")
@@ -67,7 +71,7 @@ def main(refresh: bool = False) -> None:
     # Sensitivity of the SAA to the cash-rate assumption
     sens = []
     for method in ["yield_minus_term_premium", "tbill", "ust_2y"]:
-        cma_m, _, info_m = build_cma(excess, cfg["cma"], W, fred, fred_dates, pe, cash_method=method)
+        cma_m, _, info_m = build_cma(excess, cfg["cma"], W_mkt, fred, fred_dates, pe, cash_method=method)
         for p, prof in cfg["profiles"].items():
             r = build_saa(prof, W, cov_full, cma_m["blended_excess"], info_m["cash_rate"], cfg["blocks"],
                           cfg["stage2"])
@@ -117,6 +121,7 @@ def main(refresh: bool = False) -> None:
     window = excess.dropna().iloc[-cfg["cma"]["covariance"]["window_months"]:]
     meta = {
         "as_of": max(fred_dates.values()),
+        "inputs_snapshot": snap.name, "inputs_manifest": snapshot.manifest(snap),
         "cov_window": f"{window.index[0]:%Y-%m} to {window.index[-1]:%Y-%m}",
         "cash_rate": cash, "cash_method": info["cash_method"], "cash_inputs": info["cash_inputs"],
         "delta": info["delta"], "market_vol": info["market_vol"] * 100,
@@ -133,5 +138,5 @@ def main(refresh: bool = False) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--refresh", action="store_true", help="ignore cache and re-download data")
-    main(ap.parse_args().refresh)
+    ap.add_argument("--snapshot", default=None, help="input snapshot name in data/inputs (default: latest)")
+    main(ap.parse_args().snapshot)

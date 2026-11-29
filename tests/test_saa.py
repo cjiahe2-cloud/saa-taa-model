@@ -69,6 +69,7 @@ def test_resolve_limits_band_and_floor():
 def test_saa_respects_risk_target_budgets_and_limits(market, eq):
     W, cov, mu = market
     r = build_saa({"equities": eq, "govt_bonds": 1 - eq}, W, cov, mu, 4.0, BLOCKS, STAGE2)
+    assert r.converged
     assert r.blocks.sum() == pytest.approx(1.0)
     assert r.assets.sum() == pytest.approx(1.0)
     assert (r.blocks >= -1e-8).all()

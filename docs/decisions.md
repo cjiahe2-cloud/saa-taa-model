@@ -1,0 +1,65 @@
+# Decision log
+
+Every judgement parameter of the institutional SAA is recorded here, with a date, **before** the results that
+depend on it are produced. Changing a parameter after seeing results requires a new dated entry that says so and
+why. This answers the question "were the assumptions tuned to get the desired answer?".
+
+Status: **Decided** = fixed and in use. **Proposed** = to be confirmed before the stage that uses it runs.
+
+## Investor and policy
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-11-29 | Investor | Sovereign-style fund, reference-portfolio framework | Target audience: sovereign funds and asset managers | Decided |
+| 2026-11-29 | Base currency | USD | Global sovereign funds commonly measure returns in USD; current data and CMAs are USD | Decided |
+| 2026-11-29 | Portfolio | One portfolio (three legacy profiles retired in Stage E) | A sovereign fund runs one portfolio | Decided |
+| 2026-11-29 | Reference portfolio | 65% global equities / 35% global government bonds | Follows the mix GIC has publicly disclosed for its Reference Portfolio; cited openly | Decided |
+| 2026-11-29 | Sensitivity references | 50/50 and 80/20, in one table | Shows dependence on risk tolerance without extra exhibits | Decided |
+| 2026-11-29 | Objective | Good long-term real returns above global inflation over 20 years, risk anchored to the reference | Typical sovereign-fund objective | Decided |
+| 2026-11-29 | Inflation measure | US CPI as proxy for global inflation; expected inflation from 10Y breakevens, Cleveland Fed EXPINF10YR as cross-check | Breakevens include an inflation risk premium; the cross-check shows its size | Decided |
+| 2026-11-29 | Out of scope | Private markets, liabilities/ALM, leverage, shorting | Free data too poor for private markets; no liabilities for this investor | Decided |
+
+## Risk anchor (Stage C)
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-11-29 | Volatility | SAA volatility ≤ reference volatility | Risk tolerance is expressed by the reference | Decided |
+| 2026-11-29 | Tracking-error budget | Ex-ante TE of SAA vs reference ≤ **2%** | Slightly above the 1.7% the current design uses, so it binds; mirrors the TAA's 2% vs the SAA ("2% per layer") | Decided |
+| 2026-11-29 | Equity beta | SAA equity beta ≤ reference equity beta | Equal volatility is not equal crash risk (review I6) | Decided |
+| 2026-11-29 | ±15pp block bands | Kept only as wide backstops; the TE budget is the operative limit | Bands made the optimiser land on its limits (review C3) | Decided |
+
+## Capital market assumptions (Stage B)
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-11-22 | CMA horizon | 10 years | Industry norm for CMAs | Decided |
+| 2026-11-29 | Years 11–20 (outcome simulation) | Equilibrium returns | Valuation views are 10-year views; beyond that, assume equilibrium | Decided |
+| 2026-11-22 | Blend weight | 50% equilibrium / 50% conditional, **not fitted** | Equal confidence in prior and views (a simple Black-Litterman posterior); weights at 0/25/50/75/100% shown as sensitivity | Decided |
+| 2026-11-22 | Market Sharpe ratio | 0.30 | Sets risk aversion in reverse optimisation | Decided |
+| 2026-11-22 | Market portfolio | Equities 50%, government bonds 33%, credit 17% | Approximate investable global market | Decided |
+| 2026-11-22 | Cash rate | 10Y Treasury yield − 10Y Kim-Wright term premium (expected 10-year average) | Horizon-consistent cash | Decided |
+| 2026-11-29 | Market-cap splits for equilibrium | Unadjusted (pure market-cap); `adjustment` changes holdings only | Review M5 | Decided |
+| 2026-11-29 | Government bond excess return | Maturity-matched Kim-Wright term premium (THREEFYTP1..10), interpolated; 25Y extrapolated from 10Y with a cap and flagged; "yield − cash" and ACM shown as cross-checks | Consistent with the cash rule; avoids double counting (design review Q3) | Proposed |
+| 2026-11-29 | Arithmetic vs geometric | Conditional (compound) leg converted to arithmetic (+σ²/2) before blending | Review I1 | Proposed |
+| 2026-11-29 | Unhedged foreign equities | Constant real exchange rates (relative PPP) | Already implied by adding US inflation to foreign earnings yields | Proposed |
+| 2026-11-29 | Hedged foreign bonds | USD expected cash + term premium at the fund's duration (foreign term premium = US, disclosed); spot hedge carry shown beside it | Spot carry is a 1-year number, not a 10-year one | Proposed |
+| 2026-11-29 | US equity valuation change | Partial CAPE reversion to a pre-declared anchor (30-year median, half reversion over 10 years, capped at ±1pp a year); ex-US zero | Only the US has free CAPE history | Proposed |
+| 2026-11-29 | Covariance base case | Equal-weight average of 10-year and 20-year windows; sensitivities: each window alone, stock-bond correlation ±0.3 | One 10-year regime is fragile (review I5) | Proposed |
+| 2026-11-29 | Covariance shrinkage | Ledoit-Wolf on correlations toward identity (unchanged); report fitted intensity | Constant-correlation target is wrong for stock-bond pairs | Decided |
+
+## Construction (Stage C)
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-11-29 | Core optimiser | Mean-variance kept, with risk anchor above | Demonstrates MVO with a real trade-off | Decided |
+| 2026-11-29 | Resampling | Michaud resampling as a weight-dispersion diagnostic, not the adopted portfolio | Averaging corner solutions produces artificial interior weights | Decided |
+| 2026-11-22 | Diversifier risk budgets | Gold 7%, commodities 3% of risk; caps 10% and 5% | "Maximise inclusion within a risk budget"; note: the 10% total never binds on its own (review M2) | Decided |
+
+## Data and reproducibility (Stage A)
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-11-29 | Input snapshots | Every run reads a frozen, dated snapshot in `data/inputs/<as_of>/` | Results changed when a cache refreshed (review I4) | Decided |
+| 2026-11-29 | As-of date | Common month-end of the CMA FRED series (earliest last date) | No mixing of fresh and lagged series | Decided |
+| 2026-11-29 | First snapshot | `2026-10-31`, made from the existing cache; P/Es are those behind the committed Phase 1 results | Keeps published results reproducible | Decided |
+| 2026-11-29 | TAA data in first snapshot | Five TAA series (CFNAI, NFCI, VIX, CPI, Moody's Aaa) were re-downloaded when the snapshot was made (a since-fixed bug in `--from-cache`), so they include FRED revisions after 2026-11-23. TAA results moved slightly (Balanced unchanged at IR 0.47; Conservative 0.45 → 0.48, Growth 0.48 → 0.45); README updated. The older data versions could not be recovered | Documented, not hidden | Decided |

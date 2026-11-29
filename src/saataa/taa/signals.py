@@ -7,6 +7,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from saataa.data import sources
+
 SIGNALS = ["momentum", "value", "carry", "macro"]
 
 
@@ -159,3 +161,20 @@ def build_signals(pr: pd.DataFrame, fred: dict[str, pd.Series], cfg: dict) -> di
 def outcomes(pr: pd.DataFrame, vol: pd.DataFrame) -> pd.DataFrame:
     """Next month's risk-adjusted pair return, aligned to the signal date t (known at t+1)."""
     return pr.shift(-1) / (vol / np.sqrt(12))
+
+
+def load_fred(cfg: dict, refresh: bool = False) -> dict[str, pd.Series]:
+    """FRED series used by the TAA signals (carry and macro), plus realised CPI inflation lagged one month."""
+    ids = {s for spec in cfg["signals"]["carry"].values() for s in spec["plus"] + spec["minus"]}
+    ids |= {spec["series"] for spec in cfg["signals"]["macro"]["indicators"].values()}
+    ids |= {"CPIAUCSL"}
+    ids.discard("CPI_YOY")
+    fred = {}
+    for s in sorted(ids):
+        x = sources.fred_series(s, refresh=refresh)
+        if x is None:
+            raise SystemExit("FRED_API_KEY is not set: the TAA signals need FRED data (see README).")
+        fred[s] = x
+    # realised CPI inflation, lagged one month for publication delay
+    fred["CPI_YOY"] = (fred["CPIAUCSL"].pct_change(12, fill_method=None) * 100).shift(1)
+    return fred

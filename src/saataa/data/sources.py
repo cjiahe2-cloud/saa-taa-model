@@ -17,6 +17,35 @@ from saataa.config import CACHE_DIR
 
 CACHE_MAX_AGE_HOURS = 24
 
+# Where cached downloads are read from. A frozen snapshot (see saataa.data.snapshot) never expires and never
+# downloads: a missing series is an error, so a rerun from the same snapshot gives identical results.
+_STATE = {"dir": CACHE_DIR, "frozen": False, "force_refresh": False, "ignore_expiry": False}
+
+
+def cache_dir() -> Path:
+    return _STATE["dir"]
+
+
+def use_cache(path: Path, frozen: bool, force_refresh: bool = False, ignore_expiry: bool = False) -> None:
+    """Point loaders at a cache folder.
+
+    frozen: read-only snapshot. force_refresh: re-download everything. ignore_expiry: use cached files however old
+    (download only what is missing), so an existing cache can be snapshotted as it is.
+    """
+    if frozen and force_refresh:
+        raise ValueError("A frozen snapshot cannot be refreshed.")
+    if force_refresh and ignore_expiry:
+        raise ValueError("force_refresh and ignore_expiry are mutually exclusive.")
+    _STATE.update(dir=Path(path), frozen=frozen, force_refresh=force_refresh, ignore_expiry=ignore_expiry)
+
+
+def force_refresh() -> bool:
+    return _STATE["force_refresh"]
+
+
+def is_frozen() -> bool:
+    return _STATE["frozen"]
+
 KF_BASE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 KF_FILES = {
     "US": "F-F_Research_Data_Factors_CSV.zip",
@@ -30,20 +59,27 @@ KF_FILES = {
 
 def _cache_path(name: str) -> Path:
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
-    return CACHE_DIR / f"{safe}.csv"
+    return cache_dir() / f"{safe}.csv"
 
 
 def _read_cache(name: str, refresh: bool) -> pd.DataFrame | None:
     p = _cache_path(name)
-    if refresh or not p.exists():
+    if is_frozen():
+        if not p.exists():
+            raise FileNotFoundError(f"'{name}' is not in input snapshot {cache_dir()}. "
+                                    "Create a new snapshot: python scripts/snapshot_inputs.py")
+        return pd.read_csv(p, index_col=0, parse_dates=True)
+    if refresh or force_refresh() or not p.exists():
         return None
-    if (time.time() - p.stat().st_mtime) / 3600 > CACHE_MAX_AGE_HOURS:
+    if not _STATE["ignore_expiry"] and (time.time() - p.stat().st_mtime) / 3600 > CACHE_MAX_AGE_HOURS:
         return None
     return pd.read_csv(p, index_col=0, parse_dates=True)
 
 
 def _write_cache(name: str, df: pd.DataFrame) -> None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    if is_frozen():
+        raise RuntimeError(f"Input snapshot {cache_dir()} is frozen: refusing to write '{name}'.")
+    cache_dir().mkdir(parents=True, exist_ok=True)
     df.to_csv(_cache_path(name))
 
 
@@ -102,13 +138,13 @@ def ken_french_market(region: str, refresh: bool = False) -> pd.DataFrame:
 
 def fred_series(series_id: str, refresh: bool = False) -> pd.Series | None:
     """Month-end FRED series via the official API. Returns None if FRED_API_KEY is not set."""
-    key = os.environ.get("FRED_API_KEY")
-    if not key:
-        return None
     name = f"fred_{series_id}"
     cached = _read_cache(name, refresh)
     if cached is not None:
         return cached.iloc[:, 0]
+    key = os.environ.get("FRED_API_KEY")
+    if not key:
+        return None
     resp = requests.get(
         "https://api.stlouisfed.org/fred/series/observations",
         params={"series_id": series_id, "api_key": key, "file_type": "json"},

@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 data/cache/
+# Dated input snapshots (third-party data; kept local, manifest copied into outputs)
+data/inputs/
 .env
 .streamlit/secrets.toml
 *.egg-info/
