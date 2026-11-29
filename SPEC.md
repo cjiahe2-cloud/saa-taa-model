@@ -102,6 +102,11 @@ ranges (portfolios within 5bp of utility), Michaud resampled weights (5th–95th
 SAA at tracking-error budgets from 0.5% to 4%, and an assumption tornado (inputs that move any block weight by
 more than 2pp).
 
+**Stress tests (Stage D1, reported only):** the Reference, the SAA and the simple rule through four historical
+crises (2000–02, 2008, 2020, 2022; long-history funds before ETF inception, fixed weights rebalanced monthly), an
+equity −30% shock via the covariance, and three macro scenarios (stagflation, deflationary recession, rates up) as
+one-year factor moves in standard deviations (`stress_tests.csv`).
+
 ### Outputs (dashboard, Phase 1)
 1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
    (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);

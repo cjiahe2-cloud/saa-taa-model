@@ -72,6 +72,11 @@ Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% −
   moves Balanced (0.3pp).
 - **Anchoring matters.** An unanchored optimiser on valuation-only CMAs puts 64% in credit and nothing in
   government bonds or gold (Balanced).
+- **The SAA loses less than the reference in every stress test.** Balanced: 2008 −29% vs −34%, dot-com −14%
+  vs −21%, stagflation −12% vs −16%, 2022 −17% vs −18%. Part of this is its slightly lower risk; against a
+  portfolio with the same diversifiers at the reference's full volatility (the simple rule), the SAA still does
+  better in equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its extra government
+  bonds hurt (`stress_tests.csv`).
 - **Diversifiers are kept within budget.** Gold and commodities take 7–10% of risk; equities' share of risk falls
   by 14–23pp, growth's factor share by 5–15pp. The factor view is a diagnostic.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
