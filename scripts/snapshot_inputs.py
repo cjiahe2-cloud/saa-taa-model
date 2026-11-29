@@ -44,7 +44,11 @@ def main(from_cache: bool = False, extend: str | None = None) -> None:
     build_macro_factors(raw, returns, {"factors": saa_cfg["factor_risk"]["factors"]})
     cma_series = saa_cfg["cma"]["conditional"]["fred"]
     _, dates = latest_fred(cma_series)
-    yahoo_trailing_pe({a["id"]: a["ticker"] for a in uni["assets"] if a["id"] in ("us_eq", "eu_eq", "jp_eq", "em_eq")})
+    eq = {a["id"]: a["ticker"] for a in uni["assets"] if a["id"] in ("us_eq", "eu_eq", "jp_eq", "em_eq")}
+    yahoo_trailing_pe(eq)
+    sources.yahoo_distributions(sorted(eq.values()))                  # equity dividend yields (Stage B2)
+    sources.shiller_cape()                                            # US CAPE (Stage B2)
+    sources.fred_series(saa_cfg["cma"]["conditional"]["expected_inflation_crosscheck"])
     load_fred(taa_cfg)
 
     as_of = next(iter(dates.values()))

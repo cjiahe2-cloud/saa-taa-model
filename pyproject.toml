@@ -7,7 +7,7 @@ name = "saataa"
 version = "0.1.0"
 description = "Multi-asset SAA/TAA model"
 requires-python = ">=3.11"
-dependencies = ["pandas", "numpy", "scipy", "statsmodels", "yfinance", "requests", "pyyaml", "streamlit", "plotly"]
+dependencies = ["pandas", "numpy", "scipy", "statsmodels", "yfinance", "requests", "pyyaml", "streamlit", "plotly", "xlrd"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

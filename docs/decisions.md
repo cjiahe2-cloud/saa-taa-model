@@ -52,6 +52,13 @@ Status: **Decided** = fixed and in use. **Proposed** = to be confirmed before th
 | 2026-11-29 | 20-year covariance history | Long-running mutual funds before ETF inception, SAA risk only (never TAA): PFORX (glb_agg), VIPSX (TIPS), VWEHX (HY), FNMIX (EM debt). Actively managed and net of fees: approximations | Needed for 20 years of common history (BNDX starts 2013) | Decided |
 | 2026-11-29 | Stage B1 inputs | Snapshot `2026-10-31_2` = `2026-10-31` plus the new series only (term premia 1–9Y, the four funds); all existing data unchanged | Separates method changes from data changes | Decided |
 | 2026-11-29 | Credit weight | Left to the optimiser (no minimum). After B1 it is 0%: credit ≈ 0.27 equities + 1.08 government bonds + own risk, and that equity/bond copy is expected to earn ~0.2% more. Weight is fragile (5% with stock-bond correlation +0.3); Stage C weight-uncertainty exhibit to show it | No policy override without a stated reason | Decided |
+| 2026-11-29 | Equity expected return | Dividend yield + net buybacks + real growth + valuation change + US expected inflation (constant real FX); earnings yield + inflation kept as cross-check | Standard building-block method; per-share, so dilution is explicit | Decided |
+| 2026-11-29 | Dividend yield | ETF distributions over the last 3 years ÷ unadjusted price at the as-of date (Yahoo) | EWJ paid a one-off $3.06 in Dec 2025; 12 months alone shows Japan at 3.83% instead of 2.37% | Decided |
+| 2026-11-29 | Net buybacks | US +1.0%, Europe 0.0%, Japan +0.5%, EM −1.0% a year | Judgement from general knowledge of S&P buyback data and EM issuance; **verify and cite before presenting** | Decided (verify) |
+| 2026-11-29 | Real growth per share | US 1.5%, Europe 1.0%, Japan 0.5%, EM 2.0% a year | Judgement in line with long-run real EPS growth; **verify and cite before presenting** | Decided (verify) |
+| 2026-11-29 | US CAPE input | Shiller `ie_data.xls` (shillerdata.com), frozen in the snapshot; Oct 2026 CAPE 40.1 vs 30-year median 27.7 → raw drag −1.8% a year, capped at −1.0% | Pre-declared rule; cap binds today | Decided |
+| 2026-11-29 | Real returns | Nominal − 10Y breakeven (2.34%); Cleveland Fed EXPINF10YR (2.74%) reported as cross-check (real returns ~0.4pp lower on that measure) | As decided for the inflation measure | Decided |
+| 2026-11-29 | Stage B2 inputs | Snapshot `2026-10-31_3` = `2026-10-31_2` plus ETF distributions, Shiller CAPE and EXPINF10YR only | Separates method changes from data changes | Decided |
 
 ## Construction (Stage C)
 

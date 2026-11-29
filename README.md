@@ -29,7 +29,8 @@ Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade fo
 3. **Capital market assumptions.** About 10-year expected returns:
    - *Equilibrium:* reverse optimisation from an approximate global market portfolio.
    - *Conditional:* current valuations. Government bonds earn expected cash plus the Fed's term premium at their
-     maturity; credit yields come from FRED; equity earnings yields come from P/E ratios. Converted to arithmetic
+     maturity; credit yields come from FRED; equities are built from dividends, net buybacks, real growth, a US
+     valuation drag (Shiller CAPE) and inflation. Converted to arithmetic
      returns before blending.
    - The two are blended 50/50.
    - Risk is an average of 10- and 20-year monthly estimates, with correlation shrinkage.
@@ -45,30 +46,29 @@ Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade fo
 
 | Profile | Expected return: reference → SAA | Volatility | Diversifiers' share of risk | Equity share of risk | Growth-factor share of risk |
 |---|---|---|---|---|---|
-| Conservative | 6.02% → 6.00% | 6.1% | 0% → 10% | 63% → 63% | 66% → 67% |
-| Balanced | 7.18% → 7.10% | 9.6% | 0% → 10% | 92% → 84% | 90% → 85% |
-| Growth | 7.95% → 7.87% | 12.2% | 0% → 7% | 98% → 91% | 94% → 90% |
+| Conservative | 5.63% → 5.64% | 6.1% | 0% → 10% | 63% → 45% | 66% → 59% |
+| Balanced | 6.39% → 6.39% | 9.6% | 0% → 10% | 92% → 80% | 90% → 84% |
+| Growth | 6.90% → 6.90% | 12.2% | 0% → 7% | 98% → 89% | 94% → 90% |
 
 These are ex-ante figures from the capital market assumptions, not backtested results (see Limitations).
+Nominal USD; subtract 2.34% expected inflation (10-year breakeven) for real returns.
 
 Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% − term premium 0.91%).
 
 **What this shows:**
-- **The SAA reaches the same risk with a broader set of risk sources, but less broad in factor terms.** In
-  Balanced and Growth, equities' share of risk falls by 6–8pp. Measured by macro factor, growth's share falls by
-  only 4–5pp, because gold and commodities' 7–10% of risk shows up as only a few percent of inflation and
-  defensiveness risk. The SAA is optimised by block; the factor view is a diagnostic.
-- **Expected return barely changes, and the SAA trails by 2–8bp.** The CMAs are anchored to equilibrium, which
-  makes the reference mix close to optimal, so re-optimising the core blocks adds nothing. Gold and commodities
-  are sized by risk budget, not return: holding 9–14% of them costs up to 8bp a year, the premium for moving
-  7–10% of portfolio risk away from equities and bonds. (Stage C of the institutional upgrade replaces this
-  set-up with a tracking-error budget.)
-- **The cash-rate choice no longer moves the SAA.** Government bonds now earn expected cash plus the term premium
-  at their maturity, so changing the cash assumption shifts every asset's return equally; the SAA weights are the
-  same under all three cash rules.
+- **The SAA reaches the same risk with a broader set of risk sources.** Equities' share of risk falls by 9–18pp,
+  growth's factor share by 4–7pp: gold and commodities take 7–10% of risk, and credit replaces part of the
+  government bonds. The SAA is optimised by block; the factor view is a diagnostic.
+- **Expected return is unchanged, and the core weights are set by constraints, not returns.** In every profile
+  government bonds sit on their band floor (reference − 15pp), and the volatility target then fixes the
+  equity/credit split. The weights are identical at every equilibrium blend weight from 0% to 100%. This is the
+  "optimiser pinned on bands" problem; Stage C of the institutional upgrade replaces the bands with a 2%
+  tracking-error budget.
+- **The cash-rate choice barely moves the SAA.** Government bonds earn expected cash plus the term premium at their
+  maturity, so changing the cash assumption shifts every asset's return almost equally.
 - **Efficient frontier.** Each reference portfolio sits on the equities + government bonds frontier. Expanding
-  the universe lifts the frontier only slightly at these risk levels (0–3bp) but reaches lower risk (minimum
-  volatility 4.0% vs 4.6%). Each SAA sits 5–8bp below the expanded frontier: the cost of its guardrails.
+  the universe lifts the frontier by 5–13bp at these risk levels and reaches lower risk (minimum volatility 4.0%
+  vs 4.6%). Each SAA sits 4–13bp below the expanded frontier: the cost of its guardrails.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
   estimates are flagged for verification.
 
@@ -96,17 +96,17 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 
 | Profile | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---|---|---|---|
-| Conservative | +0.61% | 1.29% | 0.47 | 57% |
-| Balanced | +0.57% | 1.30% | 0.44 | 57% |
-| Growth | +0.65% | 1.31% | 0.50 | 58% |
+| Conservative | +0.68% | 1.40% | 0.48 | 58% |
+| Balanced | +0.66% | 1.43% | 0.46 | 58% |
+| Growth | +0.65% | 1.37% | 0.48 | 59% |
 
 **What this shows:**
 - **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
   and 5-year reversal (value) *lost* money over this period (IR −0.3).
 - **Weighting by IC matters more than adding signals.** An equal-weight blend of all four signals earns an IR of
-  about 0.04, because value cancels momentum. Walk-forward IC weighting learns to drop value without hindsight
-  (its IC has been negative since the 1990s) and earns an IR of 0.44.
-- **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives a similar IR (0.50), but
+  about 0.08, because value cancels momentum. Walk-forward IC weighting learns to drop value without hindsight
+  (its IC has been negative since the 1990s) and earns an IR of 0.46.
+- **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives a similar IR (0.49), but
   it treats correlated views as substitutes and concentrates in a few positions (2 of 9 today). Without the sign
   rule it would even take positions against their own signal as hedges. Risk budgeting keeps every view visible
   and is easier to explain to an investment committee.

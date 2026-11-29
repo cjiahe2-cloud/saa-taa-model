@@ -10,6 +10,7 @@ import time
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -171,3 +172,77 @@ def fred_series(series_id: str, refresh: bool = False) -> pd.Series | None:
     s = _drop_incomplete_month(s.to_frame()).iloc[:, 0]
     _write_cache(name, s.to_frame())
     return s
+
+
+def yahoo_distributions(tickers: list[str], refresh: bool = False) -> pd.DataFrame:
+    """Monthly ETF cash distributions per share and month-end UNADJUSTED close (for dividend yields).
+
+    Columns '<ticker>|div' (sum of distributions paid in the month, 0 if none) and '<ticker>|close'.
+    """
+    cached = _read_cache("yahoo_distributions", refresh)
+    need = {f"{t}|div" for t in tickers} | {f"{t}|close" for t in tickers}
+    if cached is not None and need <= set(cached.columns):
+        return cached
+    if is_frozen():
+        raise FileNotFoundError("Snapshot has no ETF distributions. Create a new snapshot: "
+                                "python scripts/snapshot_inputs.py")
+    import yfinance as yf
+
+    cols = {}
+    for t in tickers:
+        tk = yf.Ticker(t)
+        hist = tk.history(start="2000-01-01", interval="1d", auto_adjust=False)
+        hist.index = hist.index.tz_localize(None)
+        div = tk.dividends
+        div.index = div.index.tz_localize(None)
+        cols[f"{t}|close"] = hist["Close"].resample("ME").last()
+        cols[f"{t}|div"] = div.resample("ME").sum().reindex(cols[f"{t}|close"].index).fillna(0.0)
+    out = _drop_incomplete_month(pd.DataFrame(cols))
+    if cached is not None:
+        out = pd.concat([cached, out[[c for c in out.columns if c not in cached.columns]].reindex(cached.index)],
+                        axis=1)
+    _write_cache("yahoo_distributions", out)
+    return out
+
+
+SHILLER_HOME = "https://shillerdata.com/"
+
+
+def shiller_cape(refresh: bool = False) -> pd.Series:
+    """Monthly US CAPE (Shiller cyclically adjusted P/E) from Robert Shiller's public data file."""
+    cached = _read_cache("shiller_cape", refresh)
+    if cached is not None:
+        return cached.iloc[:, 0]
+    import re
+
+    page = requests.get(SHILLER_HOME, timeout=60, headers={"User-Agent": "Mozilla/5.0"}).text
+    m = re.search(r'href="([^"]*ie_data\.xls[^"]*)"', page)
+    if not m:
+        raise RuntimeError(f"Could not find the ie_data.xls link on {SHILLER_HOME}")
+    url = ("https:" + m.group(1)) if m.group(1).startswith("//") else m.group(1)
+    resp = requests.get(url, timeout=120, headers={"User-Agent": "Mozilla/5.0"})
+    resp.raise_for_status()
+    s = parse_shiller_cape(resp.content)
+    s = _drop_incomplete_month(s.to_frame()).iloc[:, 0]
+    _write_cache("shiller_cape", s.to_frame())
+    return s
+
+
+def parse_shiller_cape(content: bytes) -> pd.Series:
+    """Parse the 'Data' sheet of ie_data.xls. Shiller dates are year.month floats (2026.1 = October 2026)."""
+    raw = pd.read_excel(io.BytesIO(content), sheet_name="Data", header=None, engine="xlrd")
+    hdr = raw.index[raw.iloc[:, 0].astype(str).str.strip().eq("Date")][0]
+    x = raw.iloc[hdr + 1:].copy()
+    x.columns = [str(c).strip() for c in raw.iloc[hdr]]
+    return cape_from_table(x["Date"], x["CAPE"])
+
+
+def cape_from_table(dates, values) -> pd.Series:
+    d = pd.to_numeric(pd.Series(list(dates)), errors="coerce")
+    v = pd.to_numeric(pd.Series(list(values)), errors="coerce")
+    ok = d.notna() & v.notna()
+    d, v = d[ok], v[ok]
+    year = np.floor(d + 1e-9).astype(int)
+    month = np.round((d - year) * 100).astype(int)
+    idx = pd.to_datetime(dict(year=year, month=month, day=1)) + pd.offsets.MonthEnd(0)
+    return pd.Series(v.values, index=pd.DatetimeIndex(idx), name="CAPE")

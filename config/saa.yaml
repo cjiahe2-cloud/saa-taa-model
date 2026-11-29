@@ -151,6 +151,24 @@ cma:
       emd: 1.00
     reits:
       real_growth: 0.5               # % per year, on top of inflation
+    # Equities (Stage B2): expected return = dividend yield + net buybacks + real growth + valuation change
+    #   + expected US inflation. Adding US inflation to every region's real return = constant real exchange
+    #   rates (relative PPP) for unhedged foreign equities. The old earnings-yield method is a cross-check.
+    equity:
+      dividend_years: 3              # average distributions over this many years / current price (smooths specials)
+      net_buyback:                   # % per year: buybacks minus new share issuance (judgement; decisions.md)
+        us_eq: {value: 1.0,  source: "S&P 500 buybacks net of issuance, approx. (S&P DJI buyback reports; verify)", verify: true}
+        eu_eq: {value: 0.0,  source: "Europe: buybacks roughly offset by issuance (approx.; verify)", verify: true}
+        jp_eq: {value: 0.5,  source: "Japan: rising buybacks since governance reforms (approx.; verify)", verify: true}
+        em_eq: {value: -1.0, source: "EM: net share issuance dilutes holders (approx.; verify)", verify: true}
+      real_growth:                   # % per year: long-run real growth of earnings/dividends per share (judgement)
+        us_eq: {value: 1.5, source: "Long-run real EPS growth, US (approx. historical; verify)", verify: true}
+        eu_eq: {value: 1.0, source: "Long-run real EPS growth, Europe (approx.; verify)", verify: true}
+        jp_eq: {value: 0.5, source: "Long-run real EPS growth, Japan; weak demographics (approx.; verify)", verify: true}
+        em_eq: {value: 2.0, source: "Long-run real EPS growth, EM before dilution (approx.; verify)", verify: true}
+      valuation:                     # US only: partial CAPE reversion (Shiller data); other regions zero
+        us_eq: {anchor: median, anchor_years: 30, reversion: 0.5, horizon_years: 10, cap_pp: 1.0}
+    expected_inflation_crosscheck: EXPINF10YR   # Cleveland Fed 10Y expected inflation (not in the common as-of set)
     # Manual inputs. Yahoo trailing P/E is used for equities when available; anything listed here overrides it.
     manual:
       glb_agg_hedged_yield: {value: 4.50, source: "Estimate: ex-US aggregate yield + USD hedge carry (cross-check only since Stage B1)", verify: true}

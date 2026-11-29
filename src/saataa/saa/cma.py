@@ -152,6 +152,42 @@ def yahoo_trailing_pe(tickers: dict, max_age_hours: float = 24) -> dict:
     return out
 
 
+def dividend_yields(dist: pd.DataFrame, tickers: dict, as_of: str, years: int) -> dict:
+    """Dividend yield (%) per asset = average annual distributions over `years` / unadjusted price at as_of.
+
+    Averaging smooths one-off special or capital-gains distributions. Also returns the trailing 12-month yield.
+    """
+    end = pd.Timestamp(as_of) + pd.offsets.MonthEnd(0)
+    out = {}
+    for aid, t in tickers.items():
+        d, px = dist[f"{t}|div"].loc[:end], dist[f"{t}|close"].loc[:end].dropna()
+        if px.empty or len(d) < 12 * years:
+            raise ValueError(f"Not enough distribution history for {t} ({aid}).")
+        price = float(px.iloc[-1])
+        avg = float(d.iloc[-12 * years:].sum()) / years
+        ttm = float(d.iloc[-12:].sum())
+        out[aid] = {"value": 100 * avg / price, "ttm": 100 * ttm / price, "price": price, "date": f"{px.index[-1]:%Y-%m}"}
+    return out
+
+
+def cape_valuation(cape: pd.Series, as_of: str, cfg: dict) -> dict:
+    """Annual valuation change (%) from partial CAPE reversion.
+
+    CAPE is assumed to move `reversion` of the way (in logs) from today's level to the anchor (median of the last
+    `anchor_years`) over `horizon_years`; the annual effect is capped at +/- cap_pp.
+    """
+    end = pd.Timestamp(as_of) + pd.offsets.MonthEnd(0)
+    s = cape.loc[:end].dropna()
+    now = float(s.iloc[-1])
+    anchor = float(s.iloc[-12 * cfg["anchor_years"]:].median())
+    target = np.exp(np.log(now) + cfg["reversion"] * (np.log(anchor) - np.log(now)))
+    raw = 100 * ((target / now) ** (1 / cfg["horizon_years"]) - 1)
+    cap = cfg["cap_pp"]
+    val = float(np.clip(raw, -cap, cap))
+    return {"value": val, "raw": raw, "cape": now, "anchor": anchor, "target": float(target),
+            "date": f"{s.index[-1]:%Y-%m}", "capped": bool(abs(raw) > cap)}
+
+
 def _modified_duration(yield_pct: float, maturity: float) -> float:
     """Modified duration of a semi-annual par bond (numerical)."""
     from saataa.data.returns import par_bond_price
@@ -211,8 +247,12 @@ def cash_rate(cfg_cond: dict, fred: dict, method: str | None = None) -> tuple[fl
 
 
 def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
-                        cash_method: str | None = None) -> pd.DataFrame:
-    """Building-block expected nominal returns (%), with method, inputs and source per asset."""
+                        cash_method: str | None = None, equity: dict | None = None) -> pd.DataFrame:
+    """Building-block expected nominal returns (%), with method, inputs and source per asset.
+
+    equity: {"dividend_yield": {aid: {...}}, "valuation": {aid: {...}}} from dividend_yields / cape_valuation.
+    If None, equities fall back to the earnings-yield method (used before Stage B2).
+    """
     c = cfg["conditional"]
     man, loss = c["manual"], c["credit_losses"]
     y2, y5, y10, y30 = fred["ust_2y"], fred["ust_5y"], fred["ust_10y"], fred["ust_30y"]
@@ -222,9 +262,9 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
     src_fred = f"FRED, {asof}"
     rows = {}
 
-    def add(aid, value, method, inputs, source, verify=False, cross_check=""):
+    def add(aid, value, method, inputs, source, verify=False, cross_check="", valuation=0.0):
         rows[aid] = {"conditional": value, "method": method, "inputs": inputs, "source": source, "verify": verify,
-                     "cross_check": cross_check}
+                     "cross_check": cross_check, "valuation": valuation}
 
     add("cash", cash, f"Expected average cash rate: {cash_label}", cash_inputs,
         src_fred + (" (Kim-Wright term premium)" if "term premium" in cash_label else ""))
@@ -257,8 +297,27 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
             p, src, ver = pe[aid], "Yahoo trailing P/E (approximate)", True
         else:
             raise RuntimeError(f"No P/E for {aid}: add it under cma.conditional.manual.equity_pe_override")
-        add(aid, 100 / p + be, "Earnings yield (1/PE) + expected inflation",
-            f"P/E {p:.1f} → EY {100 / p:.2f}% + infl. {be:.2f}%", src, ver)
+        ey = 100 / p + be
+        if equity is None:
+            add(aid, ey, "Earnings yield (1/PE) + expected inflation",
+                f"P/E {p:.1f} → EY {100 / p:.2f}% + infl. {be:.2f}%", src, ver)
+            continue
+        e = c["equity"]
+        dy = equity["dividend_yield"][aid]
+        bb, g = e["net_buyback"][aid], e["real_growth"][aid]
+        v = equity.get("valuation", {}).get(aid)
+        val = v["value"] if v else 0.0
+        val_txt = (f" + valuation {val:+.2f}% (CAPE {v['cape']:.1f} → {v['target']:.1f}, half-way to "
+                   f"{v['anchor']:.1f}{', capped' if v['capped'] else ''})") if v else " + valuation 0"
+        add(aid, dy["value"] + bb["value"] + g["value"] + val + be,
+            "Dividend yield + net buybacks + real growth + valuation change + US expected inflation "
+            "(constant real FX)",
+            f"DY {dy['value']:.2f}% ({e['dividend_years']}y avg) + buybacks {bb['value']:+.2f}% + growth "
+            f"{g['value']:.2f}%{val_txt} + infl. {be:.2f}%",
+            f"Yahoo ETF distributions {dy['date']}; " + ("Shiller CAPE; " if v else "") + "manual (config)",
+            verify=bb.get("verify", False) or g.get("verify", False),
+            cross_check=f"earnings yield + inflation = {ey:.2f}% (P/E {p:.1f}); trailing 12m DY {dy['ttm']:.2f}%",
+            valuation=val)
     dy, rg = man["reits_dividend_yield"], c["reits"]["real_growth"]
     add("reits", dy["value"] + be + rg, "Dividend yield + inflation + real growth",
         f"DY {dy['value']:.2f}% + infl. {be:.2f}% + growth {rg:.2f}%", dy["source"], dy.get("verify", False))
@@ -266,13 +325,15 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
     add("commod", cash, "Collateral (cash) + zero roll yield (display only)", f"cash {cash:.2f}%", src_fred)
     df = pd.DataFrame(rows).T
     df["conditional"] = df["conditional"].astype(float)
+    df["valuation"] = df["valuation"].astype(float)
     df["conditional_excess"] = df["conditional"] - cash
     return df
 
 
 def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: dict, fred_dates: dict,
-              pe: dict, cash_method: str | None = None,
-              cov: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+              pe: dict, cash_method: str | None = None, cov: pd.DataFrame | None = None,
+              equity: dict | None = None,
+              blend_weight: float | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Blend equilibrium and conditional expected excess returns (both arithmetic) and return (cma, cov, info).
 
     W_mkt: market-cap (unadjusted) split matrix for the equilibrium market portfolio. `excess` should include the
@@ -286,8 +347,10 @@ def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: di
         cov, cov_windows = blended_covariance(excess, cc["windows_months"], cc["window_weights"])
     eq = cfg_cma["equilibrium"]
     pi, info = equilibrium_excess(cov, W_mkt, eq["market_block_weights"], eq["market_sharpe"])
-    cond = conditional_returns(cfg_cma, fred, fred_dates, pe, cash_method)
-    w = cfg_cma["blend_equilibrium_weight"]
+    cond = conditional_returns(cfg_cma, fred, fred_dates, pe, cash_method, equity)
+    if "valuation" not in cond:
+        cond = cond.assign(valuation=0.0)
+    w = cfg_cma["blend_equilibrium_weight"] if blend_weight is None else blend_weight
     cash = float(cond.loc["cash", "conditional"])
     t = cond.reindex(cov.index).copy()
     t["equilibrium_excess"] = pi
@@ -303,12 +366,19 @@ def build_cma(excess: pd.DataFrame, cfg_cma: dict, W_mkt: pd.DataFrame, fred: di
     t["blended"] = cash + t["blended_excess"]
     t["volatility"] = np.sqrt(np.diag(cov)) * 100
     t["blended_geometric"] = t["blended"] - half_var                         # compound-return equivalent
+    t["blended_ex_valuation"] = t["blended"] - np.where(t.index.isin(eq_only), 0.0, (1 - w) * t["valuation"])
     cash_row = cond.loc[["cash"]].assign(equilibrium_excess=0.0, blended_excess=0.0, equilibrium=cash,
                                           blended=cash, volatility=0.0, conditional_excess=0.0,
                                           arith_adjustment=0.0, conditional_excess_arith=0.0,
-                                          blended_geometric=cash, blend_rule="Cash rate")
+                                          blended_geometric=cash, blended_ex_valuation=cash, valuation=0.0,
+                                          blend_rule="Cash rate")
     t = pd.concat([t, cash_row])
+    infl = fred.get("breakeven_10y")
+    if infl is not None:                                                  # real = nominal − expected US CPI
+        for col in ("blended", "blended_geometric", "equilibrium", "conditional"):
+            t[f"{col}_real"] = t[col] - infl
     method = cash_method or cfg_cma["conditional"].get("cash_rate_method", "yield_minus_term_premium")
     info.update({"cash_rate": cash, "cash_method": CASH_METHODS[method], "cash_inputs": cond.loc["cash", "inputs"],
-                 "blend_equilibrium_weight": w, "fred_dates": fred_dates, "cov_windows": cov_windows})
+                 "blend_equilibrium_weight": w, "fred_dates": fred_dates, "cov_windows": cov_windows,
+                 "expected_inflation": infl})
     return t, cov, info

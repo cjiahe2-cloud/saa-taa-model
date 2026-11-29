@@ -15,8 +15,8 @@ from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns, cash_return
 from saataa.factors.exposures import estimate_factor_model, portfolio_factor_risk
 from saataa.factors.macro import build_macro_factors
-from saataa.saa.cma import (CASH_METHODS, build_cma, covariance, latest_fred, shift_correlation, split_matrix,
-                            yahoo_trailing_pe)
+from saataa.saa.cma import (CASH_METHODS, build_cma, cape_valuation, covariance, dividend_yields, latest_fred,
+                            shift_correlation, split_matrix, yahoo_trailing_pe)
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
 
 OUT = OUTPUT_DIR / "saa"
@@ -55,7 +55,16 @@ def main(snapshot_name: str | None = None) -> None:
     fred, fred_dates = latest_fred(cfg["cma"]["conditional"]["fred"])
     eq_tickers = {a["id"]: a["ticker"] for a in uni["assets"] if a["id"] in ("us_eq", "eu_eq", "jp_eq", "em_eq")}
     pe = yahoo_trailing_pe(eq_tickers)
-    cma, cov, info = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe)
+    # Equity building blocks (Stage B2): dividend yields from ETF distributions, US CAPE valuation change
+    as_of = max(fred_dates.values())
+    eq_cfg = cfg["cma"]["conditional"]["equity"]
+    equity = {"dividend_yield": dividend_yields(sources.yahoo_distributions(sorted(eq_tickers.values())),
+                                                eq_tickers, as_of, eq_cfg["dividend_years"]),
+              "valuation": {aid: cape_valuation(sources.shiller_cape(), as_of, v)
+                            for aid, v in eq_cfg["valuation"].items()}}
+    expinf = sources.fred_series(cfg["cma"]["conditional"]["expected_inflation_crosscheck"])
+    expinf = float(expinf.loc[:as_of].dropna().iloc[-1]) if expinf is not None else None
+    cma, cov, info = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, equity=equity)
     cov_full = cov.reindex(index=list(cov.index) + ["cash"], columns=list(cov.index) + ["cash"]).fillna(0.0)
     cash = info["cash_rate"]
 
@@ -77,7 +86,7 @@ def main(snapshot_name: str | None = None) -> None:
     sens = []
     for method in ["yield_minus_term_premium", "tbill", "ust_2y"]:
         cma_m, _, info_m = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cash_method=method,
-                                     cov=cov)
+                                     cov=cov, equity=equity)
         for p, prof in cfg["profiles"].items():
             r = build_saa(prof, W, cov_full, cma_m["blended_excess"], info_m["cash_rate"], cfg["blocks"],
                           cfg["stage2"])
@@ -99,7 +108,7 @@ def main(snapshot_name: str | None = None) -> None:
         covs[f"Stock-bond correlation {d:+.1f}"] = shift_correlation(cov, eq_ids, bond_ids, d)
     cov_sens = []
     for label, cv in covs.items():
-        cma_c, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cv)
+        cma_c, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cv, equity=equity)
         cv_full = cv.reindex(index=list(cv.index) + ["cash"], columns=list(cv.index) + ["cash"]).fillna(0.0)
         for p, prof in cfg["profiles"].items():
             r = build_saa(prof, W, cv_full, cma_c["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
@@ -110,6 +119,20 @@ def main(snapshot_name: str | None = None) -> None:
                              "us_eq_excess": float(cma_c.loc["us_eq", "blended_excess"]),
                              "ust_int_excess": float(cma_c.loc["ust_int", "blended_excess"]),
                              "converged": r.converged, **{f"w_{b}": v for b, v in r.blocks.items()}})
+
+    # Sensitivity to the blend weight on equilibrium (0% = valuations only, 100% = equilibrium only)
+    blend_sens = []
+    for bw in [0.0, 0.25, 0.5, 0.75, 1.0]:
+        cma_b, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cov, equity=equity,
+                                blend_weight=bw)
+        for p, prof in cfg["profiles"].items():
+            r = build_saa(prof, W, cov_full, cma_b["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
+            blend_sens.append({"equilibrium_weight": bw, "profile": p, "converged": r.converged,
+                               "reference_return": r.stats.loc["Expected return", "Reference"],
+                               "saa_return": r.stats.loc["Expected return", "SAA"],
+                               **{f"er_{a}": float(cma_b.loc[a, "blended"]) for a in ["us_eq", "eu_eq", "jp_eq",
+                                                                                      "em_eq", "ust_int", "ig"]},
+                               **{f"w_{b}": v for b, v in r.blocks.items()}})
 
     # Factor risk: where Reference and SAA risk comes from in macro-factor terms (diagnostic only)
     fr_cfg = cfg["factor_risk"]
@@ -147,6 +170,7 @@ def main(snapshot_name: str | None = None) -> None:
     pd.concat(fr).to_csv(OUT / "frontier.csv", index=False)
     pd.DataFrame(sens).to_csv(OUT / "cash_sensitivity.csv", index=False)
     pd.DataFrame(cov_sens).to_csv(OUT / "cov_sensitivity.csv", index=False)
+    pd.DataFrame(blend_sens).to_csv(OUT / "blend_sensitivity.csv", index=False)
     lp = (source_long == "long_proxy")
     long_proxy_months = {a: f"{lp.index[lp[a]][0]:%Y-%m} to {lp.index[lp[a]][-1]:%Y-%m}"
                          for a in lp.columns if lp[a].any()}
@@ -157,6 +181,8 @@ def main(snapshot_name: str | None = None) -> None:
         "inputs_snapshot": snap.name, "inputs_manifest": snapshot.manifest(snap),
         "cov_window": " + ".join(f"{w['start']} to {w['end']} ({w['weight']:.0%})" for w in info["cov_windows"]),
         "cov_windows": info["cov_windows"], "long_proxy_months": long_proxy_months,
+        "expected_inflation": info["expected_inflation"], "expected_inflation_crosscheck": expinf,
+        "equity_inputs": {"dividend_yield": equity["dividend_yield"], "valuation": equity["valuation"]},
         "cash_rate": cash, "cash_method": info["cash_method"], "cash_inputs": info["cash_inputs"],
         "delta": info["delta"], "market_vol": info["market_vol"] * 100,
         "market_sharpe": cfg["cma"]["equilibrium"]["market_sharpe"],
@@ -166,7 +192,8 @@ def main(snapshot_name: str | None = None) -> None:
         "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
-    print(cma[["equilibrium", "conditional", "arith_adjustment", "blended", "volatility"]].round(2).to_string())
+    print(cma[["equilibrium", "conditional", "arith_adjustment", "blended", "blended_real", "volatility"]].round(2)
+          .to_string())
     print(json.dumps(binding, indent=1))
 
 

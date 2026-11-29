@@ -63,13 +63,16 @@ Long-term (~10-year) expected returns in USD, per asset. Inputs in `config/saa.y
   | TIPS | Expected cash + term premium at ~7Y duration (zero inflation risk premium); real yield + breakeven as cross-check |
   | IG / HY / EM credit | Effective yield (ICE BofA via FRED) − expected credit losses |
   | Global ex-US hedged | USD expected cash + term premium at ~8Y duration (foreign term premium = US, assumed); the old manual hedged yield shown as cross-check |
-  | Equities | Earnings yield (1 / trailing P/E) + expected inflation; Yahoo values with manual override |
+  | Equities | Dividend yield (3-year average ETF distributions) + net buybacks + real growth per share + valuation change (US: partial Shiller CAPE reversion, capped ±1pp a year; others 0) + US expected inflation (constant real FX). Earnings yield + inflation shown as cross-check |
   | REITs | Dividend yield + inflation + real growth |
   | Cash | Expected 10-year average cash rate = 10Y Treasury yield − 10Y term premium (Kim-Wright, FRED THREEFYTP10); alternatives in config: 3M T-bill, 2Y yield, manual |
   | Gold / commodities | No valuation anchor: conditional shown for reference (inflation / cash), blended = equilibrium only |
 - **Arithmetic vs geometric:** conditional returns are compound returns; half the variance is added before
   blending with the (arithmetic) equilibrium returns. Both versions are reported.
-- **Blend:** expected return = w × equilibrium + (1 − w) × conditional (default w = 0.5).
+- **Blend:** expected return = w × equilibrium + (1 − w) × conditional (default w = 0.5); SAA shown at w = 0, 25,
+  50, 75 and 100% (`blend_sensitivity.csv`).
+- **Real returns:** nominal − 10Y breakeven inflation (US CPI as proxy for global inflation); Cleveland Fed
+  EXPINF10YR reported as cross-check.
 - **Risk:** equal-weight average of the covariances over the last 10 and 20 years of monthly excess returns; before
   ETF inception the 20-year window uses documented long-running mutual funds (SAA only). Ledoit-Wolf shrinkage on
   the *correlation* matrix, then each asset's own volatility restored (fitted intensity reported). Sensitivities:
@@ -196,10 +199,10 @@ carry signals.
 - **Sign rule and 5pp position cap.** Without them, full mean-variance held 8.7pp equities vs bonds, offset by
   commodities vs equities, and shorted TIPS and HY despite positive scores (as hedges). This is hard to explain,
   so positions now follow their signal's sign.
-- **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.44 vs 0.50),
+- **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.46 vs 0.49),
   but it spreads risk across views instead of concentrating in two. Full mean-variance is kept as a variant.
 - **Finding:** momentum carries the TAA. Value (5-year reversal) has had a negative IC since the 1990s, and IC
-  weighting drops it without hindsight. An equal-weight blend of all four signals earns an IR of only about 0.04.
+  weighting drops it without hindsight. An equal-weight blend of all four signals earns an IR of only about 0.08.
 - **Known limitations:** macro data is today's vintage (revisions are not modelled); the sign map is a prior; the
   design was chosen on the same history it is tested on.
 
