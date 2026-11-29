@@ -112,3 +112,54 @@ def test_cash_rate_methods():
     assert cash_rate(cfg, fred, "manual")[0] == pytest.approx(3.0)
     with pytest.raises(ValueError):
         cash_rate(cfg, fred, "bogus")
+
+
+ANCHOR = {"objective": "utility", "max_tracking_error": 0.02, "max_equity_beta": "reference",
+          "beta_block": "equities"}
+
+
+def _eq_mu(W, cov, ref):
+    """Equilibrium excess returns (percent) for which `ref` is the market portfolio."""
+    c = cov.drop(index="cash", columns="cash")
+    pi, _ = equilibrium_excess(c, W, ref, 0.3)
+    return pi.reindex(cov.index).fillna(0.0)
+
+
+def test_reference_is_optimal_under_its_own_equilibrium(market):
+    """With only equities and bonds allowed and equilibrium returns, the utility optimiser returns the reference."""
+    W, cov, _ = market
+    ref = {"equities": 0.6, "govt_bonds": 0.4}
+    mu = _eq_mu(W, cov, ref)
+    st2 = {**STAGE2, "risk_anchor": ANCHOR,
+           "block_limits": {"equities": [0, 1], "govt_bonds": [0, 1], "credit": [0, 0], "cash": [0, 0]},
+           "diversifiers": {"total_risk_budget": 0.1, "gold": {"risk_budget": 0.07, "max_weight": 0.0},
+                            "commodities": {"risk_budget": 0.03, "max_weight": 0.0}}}
+    r = build_saa(ref, W, cov, mu, 4.0, BLOCKS, st2, mu_equilibrium=mu)
+    assert r.converged
+    assert r.blocks["equities"] == pytest.approx(0.6, abs=1e-3)
+    assert r.blocks["govt_bonds"] == pytest.approx(0.4, abs=1e-3)
+
+
+@pytest.mark.parametrize("eq", [0.3, 0.6, 0.8])
+def test_risk_anchor_limits_hold(market, eq):
+    W, cov, mu = market
+    st2 = {**STAGE2, "risk_anchor": ANCHOR}
+    r = build_saa({"equities": eq, "govt_bonds": 1 - eq}, W, cov, mu, 4.0, BLOCKS, st2,
+                  mu_equilibrium=_eq_mu(W, cov, {"equities": 0.5, "govt_bonds": 0.33, "credit": 0.17}))
+    assert r.converged
+    assert r.anchor["tracking_error"] <= 0.02 + 1e-6
+    assert r.anchor["equity_beta"] <= r.anchor["max_equity_beta"] + 1e-6
+    assert r.stats.loc["Volatility", "SAA"] <= r.stats.loc["Volatility", "Reference"] * (1 + 1e-4)
+    assert r.blocks.sum() == pytest.approx(1.0)
+
+
+def test_utility_weights_respond_to_expected_returns(market):
+    """The point of the utility objective: better credit returns -> more credit (not pinned on limits)."""
+    W, cov, mu = market
+    st2 = {**STAGE2, "risk_anchor": ANCHOR}
+    ref = {"equities": 0.6, "govt_bonds": 0.4}
+    mu_eq = _eq_mu(W, cov, {"equities": 0.5, "govt_bonds": 0.33, "credit": 0.17})
+    lo = build_saa(ref, W, cov, mu_eq, 4.0, BLOCKS, st2, mu_equilibrium=mu_eq)
+    hi = build_saa(ref, W, cov, mu_eq.add(pd.Series({"d": 0.3}), fill_value=0.0), 4.0, BLOCKS, st2,
+                   mu_equilibrium=mu_eq)
+    assert hi.blocks["credit"] > lo.blocks["credit"] + 0.01

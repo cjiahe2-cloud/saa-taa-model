@@ -5,6 +5,7 @@ Usage:  python scripts/run_saa.py [--snapshot NAME]   (inputs: latest snapshot f
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 
 import numpy as np
@@ -17,9 +18,65 @@ from saataa.factors.exposures import estimate_factor_model, portfolio_factor_ris
 from saataa.factors.macro import build_macro_factors
 from saataa.saa.cma import (CASH_METHODS, build_cma, cape_valuation, covariance, dividend_yields, latest_fred,
                             shift_correlation, split_matrix, yahoo_trailing_pe)
+from saataa.saa.diagnostics import near_optimal_range, resampled_weights, simple_rule, te_frontier, unanchored_mvo
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
 
 OUT = OUTPUT_DIR / "saa"
+
+
+def cma_lo_block_mu(W: pd.DataFrame, cov_full: pd.DataFrame, cma_lo: pd.DataFrame) -> pd.Series:
+    """Block expected excess returns from valuation-only (conditional) CMAs, for the unanchored MVO."""
+    return block_inputs(W, cov_full, cma_lo["blended_excess"])[1]
+
+
+def tornado_cases(cfg: dict, covs: dict) -> list:
+    """(input, setting, build kwargs, config modifier) for the assumption tornado; each moves ONE input."""
+    eq = ["us_eq", "eu_eq", "jp_eq", "em_eq"]
+
+    def setp(path, value):
+        def f(c):
+            d = c
+            for k in path[:-1]:
+                d = d[k]
+            d[path[-1]] = value(d[path[-1]]) if callable(value) else value
+        return f
+
+    def growth(delta):
+        def f(c):
+            for a in eq:
+                c["cma"]["conditional"]["equity"]["real_growth"][a]["value"] += delta
+        return f
+
+    def losses(mult):
+        def f(c):
+            for a, v in c["cma"]["conditional"]["credit_losses"].items():
+                c["cma"]["conditional"]["credit_losses"][a] = v * mult
+        return f
+
+    none = lambda c: None
+    cases = [
+        ("Blend weight on equilibrium", "25%", {}, setp(["cma", "blend_equilibrium_weight"], 0.25)),
+        ("Blend weight on equilibrium", "75%", {}, setp(["cma", "blend_equilibrium_weight"], 0.75)),
+        ("Market Sharpe ratio", "0.20", {}, setp(["cma", "equilibrium", "market_sharpe"], 0.20)),
+        ("Market Sharpe ratio", "0.40", {}, setp(["cma", "equilibrium", "market_sharpe"], 0.40)),
+        ("Equity real growth (all regions)", "-0.5pp", {}, growth(-0.5)),
+        ("Equity real growth (all regions)", "+0.5pp", {}, growth(+0.5)),
+        ("US net buybacks", "0%", {}, setp(["cma", "conditional", "equity", "net_buyback", "us_eq", "value"], 0.0)),
+        ("US net buybacks", "2%", {}, setp(["cma", "conditional", "equity", "net_buyback", "us_eq", "value"], 2.0)),
+        ("US valuation change (CAPE)", "none", {}, setp(["cma", "conditional", "equity", "valuation"], {})),
+        ("US valuation change (CAPE)", "cap 2pp", {},
+         setp(["cma", "conditional", "equity", "valuation", "us_eq", "cap_pp"], 2.0)),
+        ("Credit losses", "x0.5", {}, losses(0.5)),
+        ("Credit losses", "x1.5", {}, losses(1.5)),
+        ("Cash rate rule", "3M T-bill", {"cash_method": "tbill"}, none),
+        ("Cash rate rule", "2Y yield", {"cash_method": "ust_2y"}, none),
+        ("Tracking-error budget", "1.5%", {}, setp(["stage2", "risk_anchor", "max_tracking_error"], 0.015)),
+        ("Tracking-error budget", "2.5%", {}, setp(["stage2", "risk_anchor", "max_tracking_error"], 0.025)),
+    ]
+    for label, cv in covs.items():
+        if not label.startswith("Base"):
+            cases.append(("Covariance", label, {"cov_x": cv}, none))
+    return cases
 
 
 def block_correlations(corr: pd.DataFrame, blocks: dict) -> pd.DataFrame:
@@ -68,19 +125,49 @@ def main(snapshot_name: str | None = None) -> None:
     cov_full = cov.reindex(index=list(cov.index) + ["cash"], columns=list(cov.index) + ["cash"]).fillna(0.0)
     cash = info["cash_rate"]
 
-    weights, blocks, stats, shares, divs, binding = {}, {}, [], [], [], {}
+    weights, blocks, stats, shares, divs, binding, results = {}, {}, [], [], [], {}, {}
     for p, prof in cfg["profiles"].items():
-        res = build_saa(prof, W, cov_full, cma["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
+        res = build_saa(prof, W, cov_full, cma["blended_excess"], cash, cfg["blocks"], cfg["stage2"],
+                        mu_equilibrium=cma["equilibrium_excess"])
+        results[p] = res
         weights[(p, "Reference")], weights[(p, "SAA")] = res.reference_assets, res.assets
         blocks[(p, "Reference")], blocks[(p, "SAA")] = res.reference_blocks, res.blocks
         stats.append(res.stats.assign(profile=p))
         shares.append(res.risk_shares.assign(profile=p))
         divs.append(res.diversifiers.assign(profile=p))
         binding[p] = {"binding": res.binding, "iterations": res.iterations, "limits": res.limits,
-                      "converged": res.converged}
+                      "converged": res.converged, "anchor": res.anchor}
         print(f"{p:13s} SAA vs ref: exp. return {res.stats.loc['Expected return', 'SAA']:.2f}% vs "
               f"{res.stats.loc['Expected return', 'Reference']:.2f}%, vol {res.stats.loc['Volatility', 'SAA']:.2f}%, "
               f"Sharpe {res.stats.loc['Sharpe', 'SAA']:.2f} vs {res.stats.loc['Sharpe', 'Reference']:.2f}")
+
+    # Construction methods compared (Stage C): the adopted utility optimiser with the risk anchor vs the two
+    # optimisers it replaces. "Responds to CMAs" = largest block-weight change between 0% and 100% equilibrium.
+    st2_maxret = {**cfg["stage2"], "risk_anchor": {**cfg["stage2"]["risk_anchor"], "objective": "max_return"}}
+    methods = {"Utility + risk anchor (adopted)": (cfg["stage2"], True),
+               "Max return + risk anchor": (st2_maxret, True),
+               "Max return + ±15pp bands (before Stage C)": (cfg["stage2"], False)}
+    cma_lo, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cov, equity=equity,
+                             blend_weight=0.0)
+    cma_hi, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cov, equity=equity,
+                             blend_weight=1.0)
+    comp = []
+    for label, (st2, anch) in methods.items():
+        for p, prof in cfg["profiles"].items():
+            runs = [build_saa(prof, W, cov_full, c["blended_excess"], cash, cfg["blocks"], st2, use_anchor=anch,
+                              mu_equilibrium=c["equilibrium_excess"]) for c in (cma, cma_lo, cma_hi)]
+            r = runs[0]
+            comp.append({"method": label, "profile": p, "converged": all(x.converged for x in runs),
+                         "expected_return": r.stats.loc["Expected return", "SAA"],
+                         "reference_return": r.stats.loc["Expected return", "Reference"],
+                         "volatility": r.stats.loc["Volatility", "SAA"],
+                         "reference_volatility": r.stats.loc["Volatility", "Reference"],
+                         "tracking_error": r.stats.loc["Tracking error vs reference", "SAA"],
+                         "equity_beta": r.stats.loc["Equity beta", "SAA"],
+                         "reference_beta": r.stats.loc["Equity beta", "Reference"],
+                         "max_weight_change_0_to_100pct_equilibrium": float((runs[2].blocks - runs[1].blocks)
+                                                                             .abs().max()),
+                         "binding": "; ".join(r.binding), **{f"w_{b}": v for b, v in r.blocks.items()}})
 
     # Sensitivity of the SAA to the cash-rate assumption
     sens = []
@@ -89,7 +176,7 @@ def main(snapshot_name: str | None = None) -> None:
                                      cov=cov, equity=equity)
         for p, prof in cfg["profiles"].items():
             r = build_saa(prof, W, cov_full, cma_m["blended_excess"], info_m["cash_rate"], cfg["blocks"],
-                          cfg["stage2"])
+                          cfg["stage2"], mu_equilibrium=cma_m["equilibrium_excess"])
             sens.append({"method": CASH_METHODS[method], "cash_rate": info_m["cash_rate"], "profile": p,
                          "reference_return": r.stats.loc["Expected return", "Reference"],
                          "saa_return": r.stats.loc["Expected return", "SAA"],
@@ -111,7 +198,8 @@ def main(snapshot_name: str | None = None) -> None:
         cma_c, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cv, equity=equity)
         cv_full = cv.reindex(index=list(cv.index) + ["cash"], columns=list(cv.index) + ["cash"]).fillna(0.0)
         for p, prof in cfg["profiles"].items():
-            r = build_saa(prof, W, cv_full, cma_c["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
+            r = build_saa(prof, W, cv_full, cma_c["blended_excess"], cash, cfg["blocks"], cfg["stage2"],
+                          mu_equilibrium=cma_c["equilibrium_excess"])
             cov_sens.append({"case": label, "profile": p,
                              "reference_vol": r.stats.loc["Volatility", "Reference"],
                              "reference_return": r.stats.loc["Expected return", "Reference"],
@@ -126,13 +214,73 @@ def main(snapshot_name: str | None = None) -> None:
         cma_b, _, _ = build_cma(excess_long, cfg["cma"], W_mkt, fred, fred_dates, pe, cov=cov, equity=equity,
                                 blend_weight=bw)
         for p, prof in cfg["profiles"].items():
-            r = build_saa(prof, W, cov_full, cma_b["blended_excess"], cash, cfg["blocks"], cfg["stage2"])
+            r = build_saa(prof, W, cov_full, cma_b["blended_excess"], cash, cfg["blocks"], cfg["stage2"],
+                          mu_equilibrium=cma_b["equilibrium_excess"])
             blend_sens.append({"equilibrium_weight": bw, "profile": p, "converged": r.converged,
                                "reference_return": r.stats.loc["Expected return", "Reference"],
                                "saa_return": r.stats.loc["Expected return", "SAA"],
                                **{f"er_{a}": float(cma_b.loc[a, "blended"]) for a in ["us_eq", "eu_eq", "jp_eq",
                                                                                       "em_eq", "ust_int", "ig"]},
                                **{f"w_{b}": v for b, v in r.blocks.items()}})
+
+    # ---------------------------------------------------------------- Stage C diagnostics (reported only)
+    Sb, mub = block_inputs(W, cov_full, cma["blended_excess"])
+    cash_cap = cfg["stage2"]["block_limits"]["cash"][1]
+    diag_rows, nor_rows, res_rows, unanch_rows, tef_rows = [], [], [], [], []
+    for p, prof in cfg["profiles"].items():
+        r = results[p]
+        rule = simple_rule(r, Sb, mub, cash)
+        diag_rows.append({"profile": p, "saa_return": r.stats.loc["Expected return", "SAA"],
+                          "saa_volatility": r.stats.loc["Volatility", "SAA"],
+                          "rule_return": rule["expected_return"], "rule_volatility": rule["volatility"],
+                          "reference_return": r.stats.loc["Expected return", "Reference"],
+                          **{f"rule_w_{b}": v for b, v in rule["weights"].items()},
+                          **{f"saa_w_{b}": v for b, v in r.blocks.items()}})
+        lam = r.anchor.get("risk_aversion")
+        nor_rows.append(near_optimal_range(r, Sb, mub, cfg["stage2"], lam).assign(profile=p))
+        rs = resampled_weights(prof, W, cov_full, cma["blended_excess"], cma["equilibrium_excess"], cash,
+                               cfg["blocks"], cfg["stage2"], **cfg["diagnostics"]["resampling"])
+        res_rows.append(rs.assign(profile=p))
+        target = r.stats.loc["Volatility", "Reference"] / 100
+        unanch = unanchored_mvo(Sb, cma_lo_block_mu(W, cov_full, cma_lo), target, {"cash": cash_cap})
+        unanch_rows.append({"profile": p, **unanch.to_dict()})
+        tef_rows.append(te_frontier(prof, W, cov_full, cma["blended_excess"], cma["equilibrium_excess"], cash,
+                                    cfg["blocks"], cfg["stage2"]).assign(profile=p))
+    near_opt = pd.concat(nor_rows).rename_axis("block")
+    resampled = pd.concat(res_rows, ignore_index=True)
+    ok = resampled["converged"].astype(bool)
+    weight_unc = (resampled[ok].drop(columns="converged").groupby("profile")
+                  .quantile([0.05, 0.5, 0.95]).rename_axis(["profile", "quantile"]))
+    resampling_counts = {p: {"draws": int((resampled["profile"] == p).sum()),
+                             "converged": int(((resampled["profile"] == p) & ok).sum())} for p in cfg["profiles"]}
+
+    # Assumption tornado: one input at a time, change in each SAA block weight (flag > 2pp)
+    shiller = sources.shiller_cape()
+
+    def saa_for(c_cfg, cov_x=None, cash_method=None):
+        val = {a: cape_valuation(shiller, as_of, v) for a, v in c_cfg["cma"]["conditional"]["equity"]["valuation"]
+               .items()}
+        c, cv, inf = build_cma(excess_long, c_cfg["cma"], W_mkt, fred, fred_dates, pe, cash_method=cash_method,
+                               cov=cov if cov_x is None else cov_x,
+                               equity={"dividend_yield": equity["dividend_yield"], "valuation": val})
+        cvf = cv.reindex(index=list(cv.index) + ["cash"], columns=list(cv.index) + ["cash"]).fillna(0.0)
+        return {p: build_saa(prof, W, cvf, c["blended_excess"], inf["cash_rate"], c_cfg["blocks"],
+                             c_cfg["stage2"], mu_equilibrium=c["equilibrium_excess"])
+                for p, prof in c_cfg["profiles"].items()}
+
+    tornado = []
+    for name, setting, kwargs, mod in tornado_cases(cfg, covs):
+        cfg_x = copy.deepcopy(cfg)
+        mod(cfg_x)
+        out = saa_for(cfg_x, **kwargs)
+        for p in cfg["profiles"]:
+            d = (out[p].blocks - results[p].blocks) * 100
+            tornado.append({"input": name, "setting": setting, "profile": p, "converged": out[p].converged,
+                            "max_change_pp": float(d.abs().max()), "block": d.abs().idxmax(),
+                            "return_change_bp": 100 * (out[p].stats.loc["Expected return", "SAA"]
+                                                       - results[p].stats.loc["Expected return", "SAA"]),
+                            **{f"d_{b}": v for b, v in d.items()}})
+    tornado = pd.DataFrame(tornado)
 
     # Factor risk: where Reference and SAA risk comes from in macro-factor terms (diagnostic only)
     fr_cfg = cfg["factor_risk"]
@@ -171,6 +319,13 @@ def main(snapshot_name: str | None = None) -> None:
     pd.DataFrame(sens).to_csv(OUT / "cash_sensitivity.csv", index=False)
     pd.DataFrame(cov_sens).to_csv(OUT / "cov_sensitivity.csv", index=False)
     pd.DataFrame(blend_sens).to_csv(OUT / "blend_sensitivity.csv", index=False)
+    pd.DataFrame(comp).to_csv(OUT / "construction_comparison.csv", index=False)
+    pd.DataFrame(diag_rows).to_csv(OUT / "simple_rule.csv", index=False)
+    near_opt.to_csv(OUT / "near_optimal_range.csv")
+    weight_unc.to_csv(OUT / "resampled_weights.csv")
+    pd.DataFrame(unanch_rows).to_csv(OUT / "unanchored_mvo.csv", index=False)
+    pd.concat(tef_rows).to_csv(OUT / "te_frontier.csv", index=False)
+    tornado.to_csv(OUT / "tornado.csv", index=False)
     lp = (source_long == "long_proxy")
     long_proxy_months = {a: f"{lp.index[lp[a]][0]:%Y-%m} to {lp.index[lp[a]][-1]:%Y-%m}"
                          for a in lp.columns if lp[a].any()}
@@ -189,6 +344,7 @@ def main(snapshot_name: str | None = None) -> None:
         "blend_equilibrium_weight": info["blend_equilibrium_weight"],
         "factor_window": f"{factors.index[-fr_cfg['window_months']:][0]:%Y-%m} to {factors.index[-1]:%Y-%m}",
         "factor_r2": fmodel.r2.round(2).to_dict(),
+        "resampling": {**cfg["diagnostics"]["resampling"], "counts": resampling_counts},
         "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))

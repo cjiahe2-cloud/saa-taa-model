@@ -61,7 +61,7 @@ Long-term (~10-year) expected returns in USD, per asset. Inputs in `config/saa.y
   |---|---|
   | Treasuries | Expected cash + Kim-Wright term premium at the bond's maturity (FRED THREEFYTP1..10, interpolated; 25Y extrapolated by duration, capped, flagged). "Yield − cash" shown as cross-check |
   | TIPS | Expected cash + term premium at ~7Y duration (zero inflation risk premium); real yield + breakeven as cross-check |
-  | IG / HY / EM credit | Effective yield (ICE BofA via FRED) − expected credit losses |
+  | IG / HY / EM credit | Expected cash + term premium at the fund's duration + option-adjusted spread (ICE BofA via FRED) − expected credit losses; effective yield − losses as cross-check |
   | Global ex-US hedged | USD expected cash + term premium at ~8Y duration (foreign term premium = US, assumed); the old manual hedged yield shown as cross-check |
   | Equities | Dividend yield (3-year average ETF distributions) + net buybacks + real growth per share + valuation change (US: partial Shiller CAPE reversion, capped ±1pp a year; others 0) + US expected inflation (constant real FX). Earnings yield + inflation shown as cross-check |
   | REITs | Dividend yield + inflation + real growth |
@@ -87,13 +87,20 @@ adjustable for liquidity, qualitative views or client preferences via config ove
    the largest weights such that each one's share of total portfolio risk stays within its budget and its weight
    within its cap. Default: total diversifier risk budget 10% (gold 7%, commodities 3%); caps gold 10%,
    commodities 5%. No return forecast is used for sizing.
-2. *Core blocks* (equities, government bonds, credit, cash): **mean-variance** — maximise expected return subject
-   to total portfolio volatility ≤ reference volatility, with block limits that keep the SAA anchored to the
-   reference: equities and government bonds within ±15pp of the reference (bonds at least 5%), credit ≤ 20%,
-   cash ≤ 5%.
+2. *Core blocks* (equities, government bonds, credit, cash): **mean-variance utility** — maximise expected
+   return − (λ/2) × variance, where λ is the reference's implied risk aversion (the λ at which its equity/bond
+   split is optimal under equilibrium returns). **Risk anchor:** volatility ≤ reference, ex-ante tracking error vs
+   the reference ≤ 2%, equity beta ≤ reference (whole SAA, diversifiers included). Equity and government-bond
+   bands of ±25pp are backstops only; credit ≤ 20% and government bonds ≥ 5% are policy limits; cash ≤ 5%.
 3. Iterate 1–2 until weights converge (diversifier risk shares depend on the core mix).
 
 **Final asset weight = block weight × within-block split.**
+
+**Diagnostics (reported, never used to set the SAA):** the two optimisers the utility form replaces (max return
+with the risk anchor; max return with ±15pp bands), a simple "re-risk bonds into equities" rule, near-optimal
+ranges (portfolios within 5bp of utility), Michaud resampled weights (5th–95th percentiles), an unanchored MVO, the
+SAA at tracking-error budgets from 0.5% to 4%, and an assumption tornado (inputs that move any block weight by
+more than 2pp).
 
 ### Outputs (dashboard, Phase 1)
 1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
@@ -199,7 +206,7 @@ carry signals.
 - **Sign rule and 5pp position cap.** Without them, full mean-variance held 8.7pp equities vs bonds, offset by
   commodities vs equities, and shorted TIPS and HY despite positive scores (as hedges). This is hard to explain,
   so positions now follow their signal's sign.
-- **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.46 vs 0.49),
+- **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.43 vs 0.48),
   but it spreads risk across views instead of concentrating in two. Full mean-variance is kept as a variant.
 - **Finding:** momentum carries the TAA. Value (5-year reversal) has had a negative IC since the 1990s, and IC
   weighting drops it without hindsight. An equal-weight blend of all four signals earns an IR of only about 0.08.

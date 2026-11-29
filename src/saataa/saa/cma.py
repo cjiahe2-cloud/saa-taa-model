@@ -286,9 +286,21 @@ def conditional_returns(cfg: dict, fred: dict, fred_dates: dict, pe: dict,
     add("glb_agg", cash + tp, "USD cash + term premium at duration (foreign term premium = US, assumed)", how,
         src_tp, verify=mats["glb_agg"].get("verify", False) if isinstance(mats["glb_agg"], dict) else False,
         cross_check=f"previous manual hedged yield {g['value']:.2f}% − cash = {g['value'] - cash:+.2f}%")
-    for aid, key in (("ig", "ig_yield"), ("hy", "hy_yield"), ("emd", "em_yield")):
-        add(aid, fred[key] - loss[aid], "Effective yield − expected credit losses",
-            f"yield {fred[key]:.2f}% − losses {loss[aid]:.2f}%", f"ICE BofA via {src_fred}")
+    # Credit: government-bond return at the same duration (cash + term premium) + spread − expected losses
+    cdur = c.get("credit_duration_years")
+    for aid, key, oas in (("ig", "ig_yield", "ig_oas"), ("hy", "hy_yield", "hy_oas"), ("emd", "em_yield", "em_oas")):
+        old = f"effective yield − losses = {fred[key] - loss[aid]:.2f}%"
+        if cdur is None or oas not in fred:              # pre-Stage-C method
+            add(aid, fred[key] - loss[aid], "Effective yield − expected credit losses",
+                f"yield {fred[key]:.2f}% − losses {loss[aid]:.2f}%", f"ICE BofA via {src_fred}")
+            continue
+        dur = cdur[aid]["value"] if isinstance(cdur[aid], dict) else cdur[aid]
+        tp, _ = term_premium(fred, dur, cap)
+        add(aid, cash + tp + fred[oas] - loss[aid],
+            "Expected cash + term premium at duration + spread − expected losses",
+            f"cash {cash:.2f}% + {dur:g}Y term premium {tp:.2f}% + OAS {fred[oas]:.2f}% − losses {loss[aid]:.2f}%",
+            f"ICE BofA OAS, Kim-Wright via {src_fred}",
+            verify=cdur[aid].get("verify", False) if isinstance(cdur[aid], dict) else False, cross_check=old)
     overrides = man.get("equity_pe_override") or {}
     for aid in ("us_eq", "eu_eq", "jp_eq", "em_eq"):
         if aid in overrides:

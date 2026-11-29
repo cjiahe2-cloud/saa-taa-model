@@ -1,9 +1,9 @@
 {
   "as_of": "2026-10-31",
-  "inputs_snapshot": "2026-10-31_3",
+  "inputs_snapshot": "2026-10-31_4",
   "inputs_manifest": {
     "as_of": "2026-10-31",
-    "created": "2026-11-29 21:26",
+    "created": "2026-11-29 22:03",
     "fred_last_dates": {
       "DTB3": "2026-10-31",
       "THREEFYTP10": "2026-10-31",
@@ -24,9 +24,12 @@
       "T10YIE": "2026-10-31",
       "BAMLC0A0CMEY": "2026-10-31",
       "BAMLH0A0HYM2EY": "2026-10-31",
-      "BAMLEMCBPIEY": "2026-10-31"
+      "BAMLEMCBPIEY": "2026-10-31",
+      "BAMLC0A0CM": "2026-10-31",
+      "BAMLH0A0HYM2": "2026-10-31",
+      "BAMLEMCBPIOAS": "2026-10-31"
     },
-    "note": "Extension of snapshot 2026-10-31_2: same data, plus inputs added since."
+    "note": "Extension of snapshot 2026-10-31_3: same data, plus inputs added since."
   },
   "cov_window": "2016-11 to 2026-10 (50%) + 2006-11 to 2026-10 (50%)",
   "cov_windows": [
@@ -117,24 +120,42 @@
     "commod": 0.82,
     "reits": 0.7
   },
+  "resampling": {
+    "n_draws": 100,
+    "n_months": 240,
+    "seed": 20261129,
+    "counts": {
+      "conservative": {
+        "draws": 100,
+        "converged": 98
+      },
+      "balanced": {
+        "draws": 100,
+        "converged": 100
+      },
+      "growth": {
+        "draws": 100,
+        "converged": 100
+      }
+    }
+  },
   "binding": {
     "conservative": {
       "binding": [
         "Gold: risk budget (7% of risk)",
         "Commodities: risk budget (3% of risk)",
         "Diversifiers: total risk budget (10%)",
-        "Government Bonds: minimum (55%)",
-        "Volatility = reference portfolio volatility"
+        "Cash: maximum (5%)"
       ],
       "iterations": 4,
       "limits": {
         "equities": [
-          0.15,
-          0.44999999999999996
+          0.04999999999999999,
+          0.55
         ],
         "govt_bonds": [
-          0.5499999999999999,
-          0.85
+          0.44999999999999996,
+          0.95
         ],
         "credit": [
           0.0,
@@ -145,24 +166,31 @@
           0.05
         ]
       },
-      "converged": true
+      "converged": true,
+      "anchor": {
+        "risk_aversion": 6.232206429327995,
+        "max_tracking_error": 0.02,
+        "tracking_error": 0.016022239745067984,
+        "max_equity_beta": 0.35376128350370867,
+        "equity_beta": 0.26879486423533455
+      }
     },
     "balanced": {
       "binding": [
-        "Gold: weight cap (10%)",
+        "Gold: risk budget (7% of risk)",
         "Commodities: risk budget (3% of risk)",
-        "Government Bonds: minimum (25%)",
-        "Volatility = reference portfolio volatility"
+        "Diversifiers: total risk budget (10%)",
+        "Tracking error = budget (2.0%)"
       ],
-      "iterations": 4,
+      "iterations": 7,
       "limits": {
         "equities": [
-          0.44999999999999996,
-          0.75
+          0.35,
+          0.85
         ],
         "govt_bonds": [
-          0.25,
-          0.55
+          0.15000000000000002,
+          0.65
         ],
         "credit": [
           0.0,
@@ -173,24 +201,30 @@
           0.05
         ]
       },
-      "converged": true
+      "converged": true,
+      "anchor": {
+        "risk_aversion": 3.0053394481707945,
+        "max_tracking_error": 0.02,
+        "tracking_error": 0.02000000000018635,
+        "max_equity_beta": 0.6307207334306907,
+        "equity_beta": 0.5781359717339121
+      }
     },
     "growth": {
       "binding": [
-        "Gold: weight cap (10%)",
         "Commodities: risk budget (3% of risk)",
         "Government Bonds: minimum (5%)",
-        "Volatility = reference portfolio volatility"
+        "Tracking error = budget (2.0%)"
       ],
-      "iterations": 4,
+      "iterations": 3,
       "limits": {
         "equities": [
-          0.65,
-          0.9500000000000001
+          0.55,
+          1.0
         ],
         "govt_bonds": [
-          0.05000000000000002,
-          0.35
+          0.05,
+          0.45
         ],
         "credit": [
           0.0,
@@ -201,8 +235,15 @@
           0.05
         ]
       },
-      "converged": true
+      "converged": true,
+      "anchor": {
+        "risk_aversion": 2.2341510250136376,
+        "max_tracking_error": 0.02,
+        "tracking_error": 0.02,
+        "max_equity_beta": 0.8153603667153454,
+        "equity_beta": 0.7641147423754885
+      }
     }
   },
-  "generated": "2026-11-29 21:30"
+  "generated": "2026-11-29 22:06"
 }

@@ -145,6 +145,16 @@ cma:
       ig_yield: BAMLC0A0CMEY         # ICE BofA US Corporate effective yield
       hy_yield: BAMLH0A0HYM2EY       # ICE BofA US High Yield effective yield
       em_yield: BAMLEMCBPIEY         # ICE BofA EM Corporate Plus effective yield (proxy for EM USD debt)
+      ig_oas: BAMLC0A0CM             # ICE BofA option-adjusted spreads over Treasuries (credit expected returns)
+      hy_oas: BAMLH0A0HYM2
+      em_oas: BAMLEMCBPIOAS
+    # Credit expected return = expected cash + term premium at the fund's duration + option-adjusted spread
+    #   - expected losses, i.e. the government-bond return at the same duration plus the spread (decisions.md).
+    #   "Effective yield - losses" is shown as a cross-check.
+    credit_duration_years:
+      ig:  {value: 8.0, source: "Approx. effective duration of LQD (verify)", verify: true}
+      hy:  {value: 3.5, source: "Approx. effective duration of HYG (verify)", verify: true}
+      emd: {value: 7.0, source: "Approx. effective duration of EMB (verify)", verify: true}
     credit_losses:                   # expected annual default/downgrade losses (long-run assumptions)
       ig: 0.20
       hy: 2.00
@@ -179,8 +189,24 @@ cma:
 # Step 4 / Stage 2 — Optimisation across blocks
 # ---------------------------------------------------------------------------------------------
 stage2:
+  # Risk anchor (Stage C, decisions.md): the SAA may differ from the reference only within an ex-ante tracking-
+  # error budget, with equity beta no higher than the reference's; volatility <= reference as before. Applies to
+  # the whole SAA, diversifiers included.
+  # Objective "utility": maximise expected return - (lambda/2) x variance, where lambda is the risk aversion at
+  # which the reference's equity/bond split is optimal under equilibrium returns (the reference's own risk
+  # appetite). Without it ("max_return") the optimiser runs into its limits and ignores the CMAs (decisions.md).
+  risk_anchor:
+    objective: utility
+    max_tracking_error: 0.02
+    max_equity_beta: reference
+    beta_block: equities
   block_limits:                      # per core block: [min, max] weight, or {band: x} = reference weight +/- x
-    equities:   {band: 0.15}         # keeps the SAA anchored to the reference portfolio (doc: start from reference)
+    equities:   {band: 0.25}         # wide backstops only (Stage C); the tracking-error budget does the anchoring
+    govt_bonds: {band: 0.25, floor: 0.05}   # floor: policy minimum in safe, liquid assets
+    credit:     [0.00, 0.20]         # policy limit (liquidity), not a backstop
+    cash:       [0.00, 0.05]
+  band_only_limits:                  # pre-Stage-C optimiser (no risk anchor), reported as a diagnostic
+    equities:   {band: 0.15}
     govt_bonds: {band: 0.15, floor: 0.05}
     credit:     [0.00, 0.20]
     cash:       [0.00, 0.05]
@@ -190,6 +216,15 @@ stage2:
     commodities: {risk_budget: 0.03, max_weight: 0.05}
   max_iterations: 50
   tolerance: 1.0e-5
+
+# ---------------------------------------------------------------------------------------------
+# Stage C diagnostics (reported, never used to set the SAA)
+# ---------------------------------------------------------------------------------------------
+diagnostics:
+  resampling:                      # Michaud-style: re-estimate inputs from simulated histories, re-run the SAA
+    n_draws: 100
+    n_months: 240                  # length of each simulated history (= the 20-year covariance window)
+    seed: 20261129
 
 # ---------------------------------------------------------------------------------------------
 # Factor risk report (diagnostic, not used in the optimisation)
