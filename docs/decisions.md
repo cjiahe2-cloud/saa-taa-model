@@ -65,6 +65,7 @@ Status: **Decided** = fixed and in use. **Proposed** = to be confirmed before th
 | 2026-11-29 | Stage C diagnostics | Simple re-risk rule; near-optimal range (within 5bp of utility); Michaud resampling (100 draws of 240 months, seed 20261129, risk aversion fixed); unanchored MVO (valuation-only CMAs, no anchor/bands/budgets); SAA at TE budgets 0.5–4%; tornado (one input at a time, flag block moves > 2pp) | Show how much the result depends on method and inputs | Decided |
 | 2026-11-29 | Credit expected return | Expected cash + term premium at the fund's duration (LQD ~8Y, HYG ~3.5Y, EMB ~7Y; verify) + ICE BofA option-adjusted spread − expected losses; "effective yield − losses" as cross-check | Credit was priced in absolute terms and bonds relative to cash, so the cash-rate rule moved Balanced by 12pp; now 0.3pp | Decided |
 | 2026-11-29 | Stage C inputs | Snapshot `2026-10-31_4` = `2026-10-31_3` plus the three OAS series only | Separates method changes from data changes | Decided |
+| 2026-11-29 | Stress tests (D1) | Historical: dot-com (2000-09 to 2002-09), GFC (2007-11 to 2009-02), Covid (2020-01 to 2020-03), 2022 (2022-01 to 2022-10); fixed weights rebalanced monthly; long-history funds before ETF inception. Hypothetical: equity −30% via covariance; stagflation, deflationary recession and rates-up scenarios as one-year factor moves in standard deviations. Reference, SAA and the simple rule (same volatility as the reference) compared | Reported only; windows are equity peak-to-trough, so chosen with hindsight | Decided |
 
 ## Construction (Stage C)
 

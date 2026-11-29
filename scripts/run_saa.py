@@ -20,6 +20,7 @@ from saataa.saa.cma import (CASH_METHODS, build_cma, cape_valuation, covariance,
                             shift_correlation, split_matrix, yahoo_trailing_pe)
 from saataa.saa.diagnostics import near_optimal_range, resampled_weights, simple_rule, te_frontier, unanchored_mvo
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
+from saataa.saa.stress import equity_crash, factor_scenario, historical_replay
 
 OUT = OUTPUT_DIR / "saa"
 
@@ -288,6 +289,32 @@ def main(snapshot_name: str | None = None) -> None:
     fmodel = estimate_factor_model(excess, factors, factors.index[-1], fr_cfg["window_months"],
                                    fr_cfg["halflife_months"], fr_cfg["min_obs"])
     frisk = pd.DataFrame({k: portfolio_factor_risk(w, fmodel) for k, w in weights.items()})
+
+    # Stage D1 stress tests: Reference vs SAA (nominal USD total returns; hypothetical ones in excess of cash)
+    stc = cfg["stress_tests"]
+    stress = []
+    Wb = W.reindex(columns=Sb.index).fillna(0.0)
+    for p in cfg["profiles"]:
+        rule_w = simple_rule(results[p], Sb, mub, cash)["weights"]
+        ports = {"Reference": weights[(p, "Reference")], "SAA": weights[(p, "SAA")],
+                 "Simple rule (reference volatility)": Wb @ rule_w}
+        for port, w in ports.items():
+            blk = {"Reference": results[p].reference_blocks, "SAA": results[p].blocks}.get(port, rule_w)
+            row = {"profile": p, "portfolio": port,
+                   "volatility": float(np.sqrt(blk @ Sb @ blk)) * 100,
+                   "equity_beta": float((Sb @ blk)["equities"] / Sb.loc["equities", "equities"])}
+            for h in stc["historical"]:
+                out = historical_replay(returns_long, w, h["start"], h["end"])
+                row[f"{h['name']}: return"] = out["total_return"]
+                row[f"{h['name']}: max drawdown"] = out["max_drawdown"]
+            row[f"Equity crash {stc['equity_crash']:.0%}"] = equity_crash(cov, w, W, stc["equity_crash"])
+            for sc in stc["factor_scenarios"]:
+                row[sc["name"]] = factor_scenario(fmodel.betas, fmodel.factor_cov, w, sc["shocks_sd"])[0]
+            stress.append(row)
+    stress = pd.DataFrame(stress)
+    factor_moves = pd.DataFrame({sc["name"]: factor_scenario(fmodel.betas, fmodel.factor_cov,
+                                                             weights[(p, "SAA")], sc["shocks_sd"])[1]
+                                 for sc in stc["factor_scenarios"]})
     for p in cfg["profiles"]:
         g = frisk[p]
         print(f"{p:13s} growth share of risk: {g.loc['growth', 'Reference']:.0%} -> {g.loc['growth', 'SAA']:.0%}")
@@ -326,6 +353,8 @@ def main(snapshot_name: str | None = None) -> None:
     pd.DataFrame(unanch_rows).to_csv(OUT / "unanchored_mvo.csv", index=False)
     pd.concat(tef_rows).to_csv(OUT / "te_frontier.csv", index=False)
     tornado.to_csv(OUT / "tornado.csv", index=False)
+    stress.to_csv(OUT / "stress_tests.csv", index=False)
+    factor_moves.rename_axis("factor").to_csv(OUT / "stress_factor_moves.csv")
     lp = (source_long == "long_proxy")
     long_proxy_months = {a: f"{lp.index[lp[a]][0]:%Y-%m} to {lp.index[lp[a]][-1]:%Y-%m}"
                          for a in lp.columns if lp[a].any()}

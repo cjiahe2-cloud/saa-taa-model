@@ -227,6 +227,26 @@ diagnostics:
     seed: 20261129
 
 # ---------------------------------------------------------------------------------------------
+# Stage D1 stress tests (reported, never used to set the SAA)
+#   Historical: month-end peak-to-trough windows of global equities, fixed weights rebalanced monthly; long-
+#   history mutual funds stand in before ETF inception (documented in universe.yaml).
+#   Hypothetical: equity crash via the SAA covariance; macro scenarios as one-year factor moves in standard
+#   deviations of each factor (growth = global equities, duration = 10Y Treasuries, inflation and
+#   defensiveness orthogonalised; see factors/macro.py). Specific risk ignored.
+# ---------------------------------------------------------------------------------------------
+stress_tests:
+  historical:
+    - {name: "Dot-com bust", start: "2000-09-30", end: "2002-09-30"}
+    - {name: "Global financial crisis", start: "2007-11-30", end: "2009-02-28"}
+    - {name: "Covid crash", start: "2020-01-31", end: "2020-03-31"}
+    - {name: "2022 inflation shock (stocks and bonds fall)", start: "2022-01-31", end: "2022-10-31"}
+  equity_crash: -0.30
+  factor_scenarios:
+    - {name: "Stagflation", shocks_sd: {growth: -1.5, duration: -1.5, inflation: 2.0, defensiveness: 1.0}}
+    - {name: "Deflationary recession", shocks_sd: {growth: -2.0, duration: 1.5, inflation: -1.5, defensiveness: 1.0}}
+    - {name: "Inflation scare (rates up)", shocks_sd: {growth: -0.5, duration: -2.0, inflation: 1.0}}
+
+# ---------------------------------------------------------------------------------------------
 # Factor risk report (diagnostic, not used in the optimisation)
 #   Decomposes Reference and SAA risk into the four macro factors (growth, duration, inflation,
 #   defensiveness), because block-level risk shares hide that credit and REITs are largely growth risk.
