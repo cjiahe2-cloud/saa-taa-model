@@ -13,6 +13,8 @@ import pandas as pd
 from saataa.config import OUTPUT_DIR, load_universe, load_yaml
 from saataa.data import sources
 from saataa.data.returns import build_asset_returns, cash_return
+from saataa.factors.exposures import estimate_factor_model, portfolio_factor_risk
+from saataa.factors.macro import build_macro_factors
 from saataa.saa.cma import CASH_METHODS, build_cma, latest_fred, split_matrix, yahoo_trailing_pe
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
 
@@ -75,6 +77,16 @@ def main(refresh: bool = False) -> None:
                          "govt_bonds_excess": float(cma_m.loc["ust_int", "blended_excess"]),
                          **{f"w_{b}": v for b, v in r.blocks.items()}})
 
+    # Factor risk: where Reference and SAA risk comes from in macro-factor terms (diagnostic only)
+    fr_cfg = cfg["factor_risk"]
+    factors = build_macro_factors(raw, returns, {"factors": fr_cfg["factors"]})
+    fmodel = estimate_factor_model(excess, factors, factors.index[-1], fr_cfg["window_months"],
+                                   fr_cfg["halflife_months"], fr_cfg["min_obs"])
+    frisk = pd.DataFrame({k: portfolio_factor_risk(w, fmodel) for k, w in weights.items()})
+    for p in cfg["profiles"]:
+        g = frisk[p]
+        print(f"{p:13s} growth share of risk: {g.loc['growth', 'Reference']:.0%} -> {g.loc['growth', 'SAA']:.0%}")
+
     # Efficient frontiers (block level): reference universe vs expanded universe (cash capped as in the SAA)
     Sb, mub = block_inputs(W, cov_full, cma["blended_excess"])
     cash_cap = cfg["stage2"]["block_limits"]["cash"][1]
@@ -100,6 +112,7 @@ def main(refresh: bool = False) -> None:
     block_correlations(corr, cfg["blocks"]).to_csv(OUT / "block_correlations.csv")
     pd.concat(fr).to_csv(OUT / "frontier.csv", index=False)
     pd.DataFrame(sens).to_csv(OUT / "cash_sensitivity.csv", index=False)
+    frisk.to_csv(OUT / "factor_risk.csv")
     block_pts.rename_axis("block").to_csv(OUT / "block_points.csv")
     window = excess.dropna().iloc[-cfg["cma"]["covariance"]["window_months"]:]
     meta = {
@@ -109,6 +122,8 @@ def main(refresh: bool = False) -> None:
         "delta": info["delta"], "market_vol": info["market_vol"] * 100,
         "market_sharpe": cfg["cma"]["equilibrium"]["market_sharpe"],
         "blend_equilibrium_weight": info["blend_equilibrium_weight"],
+        "factor_window": f"{factors.index[-fr_cfg['window_months']:][0]:%Y-%m} to {factors.index[-1]:%Y-%m}",
+        "factor_r2": fmodel.r2.round(2).to_dict(),
         "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))

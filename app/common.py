@@ -96,6 +96,7 @@ def _load(stamp: float):
         "frontier": rd("frontier.csv"),
         "cash_sens": rd("cash_sensitivity.csv"),
         "block_pts": rd("block_points.csv", index_col=0),
+        "frisk": rd("factor_risk.csv", header=[0, 1], index_col=0),
     }
 
 

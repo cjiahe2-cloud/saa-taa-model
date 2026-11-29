@@ -12,7 +12,7 @@ and diversification. Output = interactive dashboard + clean repo. Not an academi
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → 2-stage hierarchical optimisation | done |
 | **2. TAA** | Momentum, carry, value signals + macro and risk-sentiment; risk budgeting; discretionary overlay | done |
-| 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness) explaining correlations; crisis correlations; backtest | later (factor code prototyped in `src/saataa/factors`) |
+| 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness) explaining correlations; crisis correlations; backtest | later (factor model in `src/saataa/factors`, already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution, reporting | later |
 
 ---
@@ -96,8 +96,12 @@ adjustable for liquidity, qualitative views or client preferences via config ove
 2. **CMAs:** per-asset equilibrium, conditional and blended returns, volatility, inputs and their sources
    (auto from FRED / auto from Yahoo / manual — verify).
 3. **Building blocks:** Stage-1 splits and the within/between-block correlations that justify the grouping.
+4. **Factor risk (diagnostic):** Reference vs SAA risk decomposed into the four macro factors, from a regression of
+   each asset on the factors over the same 10-year window (`factor_risk` in `config/saa.yaml`). Not used in the
+   optimisation.
 
-No backtest and no factor pages in Phase 1 (they return in Phase 3).
+No backtest in Phase 1: the SAA is ex-ante only. Its inputs (trailing P/E, ICE BofA yields, market-cap splits)
+have no free point-in-time history.
 
 ### Decisions made during the build (2026-11-22)
 - **Gold/commodities use equilibrium returns only.** Their first conditional estimate (inflation for gold) sat
@@ -112,6 +116,15 @@ No backtest and no factor pages in Phase 1 (they return in Phase 3).
   market mix near-optimal by construction. Re-optimising the core blocks adds ~0bp; the risk-budgeted diversifiers
   cost ~3bp a year (Balanced 6.70% → 6.67%). The SAA's benefit is how risk is spread
   (Balanced: equity share of risk 90% → 83%, diversifiers ~10%).
+
+### Review follow-ups (2026-11-29, see `docs/reviews/2026-11-29-saa-review.md`)
+- **Factor risk report added.** Block shares overstate the diversification: in factor terms growth's share of risk
+  falls 90% → 85% (Balanced) and 94% → 90% (Growth), and *rises* 66% → 69% in Conservative, where credit replaces
+  government bonds. Gold and commodities' ~10% block risk share is only ~4–5% inflation and defensiveness risk.
+  Candidate next step: cap growth's share of risk in Stage 2.
+- **SAA labelled ex-ante only.** The early prototype (factor-space and mean-variance strategies with a walk-forward
+  backtest: `optimizers.py`, `backtest/engine.py`, `run_pipeline.py`, `model.yaml`) was removed. It tested a
+  different model and could be mistaken for a backtest of this SAA. It remains in git history.
 
 ---
 

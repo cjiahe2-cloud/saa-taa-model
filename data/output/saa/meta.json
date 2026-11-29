@@ -4,10 +4,28 @@
   "cash_rate": 4.0311,
   "cash_method": "10Y yield \u2212 10Y term premium (market-implied 10Y average)",
   "cash_inputs": "10Y 4.94% \u2212 term premium 0.91%",
-  "delta": 3.340483532606231,
-  "market_vol": 8.98073578485631,
+  "delta": 3.340484301301155,
+  "market_vol": 8.980733718255964,
   "market_sharpe": 0.3,
   "blend_equilibrium_weight": 0.5,
+  "factor_window": "2016-11 to 2026-10",
+  "factor_r2": {
+    "us_eq": 0.95,
+    "eu_eq": 0.81,
+    "jp_eq": 0.7,
+    "em_eq": 0.66,
+    "ust_short": 0.72,
+    "ust_int": 0.98,
+    "ust_long": 0.91,
+    "glb_agg": 0.7,
+    "tips": 0.87,
+    "ig": 0.87,
+    "hy": 0.76,
+    "emd": 0.72,
+    "gold": 0.59,
+    "commod": 0.82,
+    "reits": 0.7
+  },
   "binding": {
     "conservative": {
       "binding": [
@@ -91,5 +109,5 @@
       }
     }
   },
-  "generated": "2026-11-22 21:52"
+  "generated": "2026-11-29 19:08"
 }

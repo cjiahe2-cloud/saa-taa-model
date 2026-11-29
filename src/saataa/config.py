@@ -32,6 +32,3 @@ def load_yaml(name: str) -> dict:
 def load_universe() -> dict:
     return load_yaml("universe.yaml")
 
-
-def load_model_config() -> dict:
-    return load_yaml("model.yaml")

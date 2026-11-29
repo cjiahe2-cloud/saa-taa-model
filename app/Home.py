@@ -130,6 +130,30 @@ with right:
                "equity risk; the SAA spreads part of it to gold and commodities at the same total volatility.")
 
 st.divider()
+st.subheader("Risk by macro factor")
+FACTORS = {"growth": "Growth", "duration": "Duration", "inflation": "Inflation",
+           "defensiveness": "Defensiveness", "specific": "Asset-specific"}
+fk = d["frisk"][p].reindex(list(FACTORS))
+fcm_ = color_map(list(FACTORS))
+fig = go.Figure()
+for f, label in FACTORS.items():
+    fig.add_bar(y=PORTFOLIOS, x=fk.loc[f, PORTFOLIOS], name=label, orientation="h", marker_color=fcm_[f],
+                marker=dict(line=dict(width=2, color=pal()["surface"])),
+                hovertemplate="%{y}<br>" + label + ": %{x:.0%} of risk<extra></extra>")
+fig.update_layout(barmode="relative")
+style(fig, height=240)
+fig.update_xaxes(tickformat=".0%")
+fig.update_yaxes(autorange="reversed")
+st.plotly_chart(fig, width="stretch")
+g_ref, g_saa = fk.loc["growth", "Reference"], fk.loc["growth", "SAA"]
+st.caption(
+    f"Share of portfolio variance from four macro factors (growth, duration, inflation, defensiveness), estimated "
+    f"by regressing each asset on the factors over {d['meta']['factor_window']}. Block shares above treat credit "
+    f"and REITs as separate from equities, but in factor terms they are largely growth risk. Growth's share of "
+    f"risk moves from **{g_ref:.0%}** in the reference to **{g_saa:.0%}** in the SAA. This is a diagnostic: the "
+    f"SAA is optimised at block level and does not target factor exposures.")
+
+st.divider()
 st.subheader("Asset weights")
 w = d["w"][p].join(d["assets"])
 w["order"] = w["block"].map({b: i for i, b in enumerate(order)})

@@ -3,9 +3,8 @@ import pandas as pd
 import pytest
 
 from saataa.data.returns import constant_maturity_return, par_bond_price
-from saataa.factors.exposures import estimate_factor_model, factor_risk_contributions
+from saataa.factors.exposures import estimate_factor_model, portfolio_factor_risk
 from saataa.factors.macro import orthogonalise
-from saataa.saa import optimizers as opt
 
 IDX = pd.date_range("2000-01-31", periods=180, freq="ME")
 
@@ -49,23 +48,9 @@ def model():
     return estimate_factor_model(R, F, IDX[-1], window=120, halflife=36, min_obs=36)
 
 
-def test_risk_budget_exposures_match_budget(model):
-    budget = {"f1": 0.5, "f2": 0.3, "f3": 0.2}
-    x = opt.factor_risk_budget_exposures(model.factor_cov, budget, 0.001)
-    rc = factor_risk_contributions(x, model.factor_cov).drop("specific")
-    assert np.allclose(rc.values, list(budget.values()), atol=1e-4)
-    assert float(x @ model.factor_cov @ x) == pytest.approx(0.001, rel=1e-6)
-
-
-def test_factor_space_saa_respects_constraints(model):
-    tgt = opt.factor_risk_budget_exposures(model.factor_cov, {"f1": 0.4, "f2": 0.4, "f3": 0.2}, 0.0005)
-    w = opt.factor_space_saa(model, tgt, {"max_weight": 0.4, "idio_penalty": 1.0})
-    assert w.sum() == pytest.approx(1.0)
-    assert (w >= -1e-9).all() and (w <= 0.4 + 1e-6).all()
-
-
-def test_mean_variance_respects_vol_target(model):
-    mu = pd.Series([0.005, 0.004, 0.003, 0.006, 0.002], index=model.assets)
-    tv = 0.0004
-    w = opt.mean_variance_saa(model, mu, tv, {"max_weight": 0.6})
-    assert float(w @ model.asset_cov @ w) <= tv * 1.01
+def test_portfolio_factor_risk_shares_sum_to_one(model):
+    w = pd.Series(1.0 / len(model.assets), index=model.assets)
+    w["cash"] = 0.1
+    rc = portfolio_factor_risk(w, model)
+    assert rc.drop("vol").sum() == pytest.approx(1.0)
+    assert rc["vol"] > 0

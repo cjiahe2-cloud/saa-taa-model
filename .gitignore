@@ -10,3 +10,6 @@ data/cache/
 ~$*
 # Source notes (summary of third-party material) - kept local, not published
 Multi-Asset_Summary.docx
+
+# Personal study notes (not part of the project)
+Learning/

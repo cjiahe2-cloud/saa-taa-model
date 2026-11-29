@@ -13,7 +13,7 @@ interactive dashboard.
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → two-stage hierarchical optimisation | ✅ done |
 | **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | ✅ done |
-| 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor code prototyped) |
+| 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
 Design details: [SPEC.md](SPEC.md).
@@ -39,17 +39,22 @@ Design details: [SPEC.md](SPEC.md).
 
 ## Results (as of Oct 2026, hypothetical)
 
-| Profile | Expected return: reference → SAA | Volatility | Diversifiers' share of risk | Equity share of risk |
-|---|---|---|---|---|
-| Conservative | 5.74% → 5.76% | 6.3% | 0% → 10% | 60% → 62% |
-| Balanced | 6.70% → 6.67% | 9.5% | 0% → 10% | 90% → 83% |
-| Growth | 7.34% → 7.31% | 11.8% | 0% → 7% | 97% → 89% |
+| Profile | Expected return: reference → SAA | Volatility | Diversifiers' share of risk | Equity share of risk | Growth-factor share of risk |
+|---|---|---|---|---|---|
+| Conservative | 5.74% → 5.76% | 6.3% | 0% → 10% | 60% → 62% | 66% → 69% |
+| Balanced | 6.70% → 6.67% | 9.5% | 0% → 10% | 90% → 83% | 90% → 85% |
+| Growth | 7.34% → 7.31% | 11.8% | 0% → 7% | 97% → 89% | 94% → 90% |
+
+These are ex-ante figures from the capital market assumptions, not backtested results (see Limitations).
 
 Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% − term premium 0.91%).
 
 **What this shows:**
-- **The SAA reaches the same risk with a broader set of risk sources.** In Balanced and Growth, equities'
-  dominance of portfolio risk falls, with about 7–10% of risk moved to gold and commodities.
+- **The SAA reaches the same risk with a broader set of risk sources, but less broad in factor terms.** In
+  Balanced and Growth, equities' share of risk falls by 7–8pp. Measured by macro factor, growth's share falls by
+  only 4–5pp: credit and REITs are largely growth risk, and gold and commodities' 7–10% of risk shows up as only
+  about 4–5% inflation and defensiveness risk. In Conservative, swapping government bonds for credit *raises*
+  growth's share (66% → 69%). The SAA is optimised by block; the factor view is a diagnostic.
 - **Expected return barely changes, and in Balanced and Growth the SAA trails by about 3bp.** The CMAs are
   anchored to equilibrium, which makes the reference mix close to optimal, so re-optimising the core blocks adds
   nothing. Gold and commodities are sized by risk budget, not return, and holding about 14.5% of them costs about
@@ -130,8 +135,7 @@ config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, ETF + proxy return splicing
 src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation)
 src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
-src/saataa/factors    four-factor model (prototype for Phase 3)
-src/saataa/backtest   walk-forward engine (prototype for Phase 3)
+src/saataa/factors    four-factor model (factor risk report for the SAA; fuller use in Phase 3)
 scripts/run_saa.py    Phase 1 pipeline
 scripts/run_taa.py    Phase 2 pipeline (run after run_saa.py)
 app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks, TAA, TAA Backtest
@@ -139,6 +143,9 @@ app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs,
 
 ## Limitations
 
+- **The SAA is ex-ante only.** It is built once on current data and has no historical backtest: its inputs
+  (trailing P/E, ICE BofA credit yields, market-cap splits) have no free point-in-time history. The TAA backtest
+  holds today's SAA weights throughout and measures only the active return of the tilts.
 - Market-cap splits and the global market portfolio are approximate, rounded public figures.
 - Equity P/E ratios come from Yahoo and are approximate; they can be overridden in config.
 - The global ex-US hedged bond yield is a manual estimate.

@@ -124,3 +124,16 @@ stage2:
     commodities: {risk_budget: 0.03, max_weight: 0.05}
   max_iterations: 50
   tolerance: 1.0e-5
+
+# ---------------------------------------------------------------------------------------------
+# Factor risk report (diagnostic, not used in the optimisation)
+#   Decomposes Reference and SAA risk into the four macro factors (growth, duration, inflation,
+#   defensiveness), because block-level risk shares hide that credit and REITs are largely growth risk.
+# ---------------------------------------------------------------------------------------------
+factor_risk:
+  window_months: 120               # same 10-year window as the SAA covariance
+  halflife_months: null            # null = equal weights (matches the SAA covariance)
+  min_obs: 36
+  factors:
+    leg_vol_target: 0.05           # annual vol each composite leg is scaled to before averaging
+    orth_min_obs: 24               # months before orthogonalisation betas are trusted
