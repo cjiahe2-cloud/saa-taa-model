@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "saataa"
 version = "0.1.0"
-description = "Factor-based multi-asset SAA/TAA model"
+description = "Multi-asset SAA/TAA model"
 requires-python = ">=3.11"
 dependencies = ["pandas", "numpy", "scipy", "statsmodels", "yfinance", "requests", "pyyaml", "streamlit", "plotly"]
 

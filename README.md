@@ -36,6 +36,8 @@ Design details: [SPEC.md](SPEC.md).
    - *Stage 2:* gold and commodities are *diversifying alternatives*, sized by **the largest weight that keeps
      them within a risk budget** (10% of portfolio risk). No return forecast is needed. The core blocks are set by
      **mean-variance** at the reference portfolio's volatility, within ±15pp of the reference.
+5. **Factor risk check (diagnostic only).** The result is decomposed into four macro factors (growth, duration,
+   inflation, defensiveness) to show where diversification is real. Factors describe the SAA; they do not drive it.
 
 ## Results (as of Oct 2026, hypothetical)
 
