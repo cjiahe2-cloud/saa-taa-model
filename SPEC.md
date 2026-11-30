@@ -20,16 +20,15 @@ and diversification. Output = interactive dashboard + clean repo. Not an academi
 ## Phase 1 — Strategic Asset Allocation (doc §2.2)
 
 ### Step 1. Reference portfolio (2 blocks only)
-Equities + government bonds, matched to risk tolerance. Each block uses its own Stage-1 market-cap split, so the
-reference and the SAA are built from the same building blocks.
+One policy portfolio for a sovereign-style fund (USD base, objective: real returns above inflation over 20
+years): **65% equities / 35% government bonds** (`investor.reference` in `config/saa.yaml`), the mix GIC has
+publicly disclosed for its Reference Portfolio. Each block uses its own Stage-1 market-cap split, so the reference
+and the SAA are built from the same building blocks.
 
-| Profile | Equities | Government bonds |
-|---|---|---|
-| Conservative | 30% | 70% |
-| Balanced | 60% | 40% |
-| Growth | 80% | 20% |
-
-The reference portfolio's volatility sets the **risk target** for the diversified SAA.
+The reference's volatility, equity beta and a 2% tracking-error budget anchor the diversified SAA. 50/50 and
+80/20 references are run through the same process and reported in one table (`reference_sensitivity.csv`). Until
+Stage E the model ran three client profiles (Conservative 30/70, Balanced 60/40, Growth 80/20); dated notes below
+that quote "Balanced" refer to that version.
 
 ### Step 2. Expanded universe and building blocks
 Grouping follows "do not mix highly correlated asset classes": each block holds assets that move together
@@ -125,7 +124,7 @@ TAA row adds its backtest active return, tracking error and IR. By block: active
 active risk (`risk_budget.csv`, `risk_budget_blocks.csv`).
 
 ### Outputs (dashboard, Phase 1)
-1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
+1. **SAA:** the 65/35 reference vs the diversified SAA — expected return, volatility, Sharpe; **efficient frontier**
    (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);
    block and asset weights;
    diversifier risk share vs budget; which constraints bind.
@@ -221,7 +220,7 @@ carry signals.
 ### Backtest
 - Monthly, Feb 2000 – Oct 2026, around today's SAA weights (the test measures the tilts, not the SAA).
 - Costs: 10bp per unit of one-way turnover.
-- Comparison variants (Balanced): each signal alone, an equal-weight blend (fixed IC 0.05), and full
+- Comparison variants (on the policy portfolio): each signal alone, an equal-weight blend (fixed IC 0.05), and full
   mean-variance sizing.
 
 ### Decisions made during the build (2026-11-23)

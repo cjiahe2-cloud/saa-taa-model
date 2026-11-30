@@ -9,6 +9,8 @@ import plotly.graph_objects as go
 import streamlit as st
 import yaml
 
+MAIN = "main"   # key of the single policy portfolio in outputs (matches saataa.config.MAIN)
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "output" / "saa"
 
@@ -32,7 +34,6 @@ PALETTE = {
     },
 }
 
-PROFILES = ["conservative", "balanced", "growth"]
 PORTFOLIOS = ["Reference", "SAA"]
 
 
@@ -71,6 +72,7 @@ def _load(stamp: float):
     rd = lambda f, **k: pd.read_csv(OUT / f, **k)  # noqa: E731
     uni = yaml.safe_load(open(ROOT / "config" / "universe.yaml", encoding="utf-8"))
     cfg = yaml.safe_load(open(ROOT / "config" / "saa.yaml", encoding="utf-8"))
+    cfg["profiles"] = {MAIN: dict(cfg["investor"]["reference"])}      # one policy portfolio (Stage E)
     names = {a["id"]: a["name"] for a in uni["assets"]}
     tickers = {a["id"]: a["ticker"] for a in uni["assets"]}
     block_of = {a: b for b, spec in cfg["blocks"].items() for a in spec["assets"]}
@@ -111,9 +113,10 @@ def header(title: str, subtitle: str) -> dict:
     st.title(title)
     st.caption(subtitle)
     with st.sidebar:
-        profile = st.radio("Risk profile", PROFILES, index=1, format_func=str.title, key="profile")
+        profile = MAIN
         prof = d["cfg"]["profiles"][profile]
-        st.caption(f"Reference portfolio: {prof['equities']:.0%} equities / {prof['govt_bonds']:.0%} "
+        st.caption(f"**{d['cfg']['investor']['name']}**")
+        st.caption(f"Reference portfolio: {prof['equities']:.0%} global equities / {prof['govt_bonds']:.0%} "
                    "government bonds")
         st.divider()
         st.caption(f"Market data as of **{d['meta']['as_of']}** · risk estimated on "
@@ -121,6 +124,7 @@ def header(title: str, subtitle: str) -> dict:
         st.divider()
         st.caption(DISCLAIMER)
     d["profile"] = profile
+    d["label"] = f"{prof['equities'] * 100:.0f}/{prof['govt_bonds'] * 100:.0f}"
     return d
 
 

@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from saataa.config import OUTPUT_DIR, load_universe, load_yaml
+from saataa.config import MAIN, OUTPUT_DIR, load_saa_config, load_universe, load_yaml
 from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns
 from saataa.saa.cma import split_matrix
@@ -20,13 +20,12 @@ from saataa.taa.backtest import active_stats, run_overlay, tilt_at
 from saataa.taa.ic import ic_table, walk_forward_ic
 
 OUT = OUTPUT_DIR / "taa"
-PROFILES = ["conservative", "balanced", "growth"]
 
 
 def main(snapshot_name: str | None = None) -> None:
     snap = snapshot.activate(snapshot_name)
     print(f"Inputs: snapshot {snap.name}")
-    uni, saa_cfg, cfg = load_universe(), load_yaml("saa.yaml"), load_yaml("taa.yaml")
+    uni, saa_cfg, cfg = load_universe(), load_saa_config(), load_yaml("taa.yaml")
     tickers = sorted({a["ticker"] for a in uni["assets"]} | set(uni["factor_series"]))
     raw = sources.yahoo_monthly(tickers)
     returns, _ = build_asset_returns(uni, raw)
@@ -58,7 +57,7 @@ def main(snapshot_name: str | None = None) -> None:
     # ------------------------------------------------------------------ live tilts (latest month-end)
     live_rows, live_w, live_b, live_te = [], {}, {}, {}
     base = pd.DataFrame({s: sigs[s].loc[t_last] for s in sg.SIGNALS})
-    for p in PROFILES:
+    for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
         tilt, _ = tilt_at(t_last, P, returns, pr, sigs, ics_last, saa, block_of, cfg, score_adjust=overlay)
         taa = saa + tilt.active
@@ -75,7 +74,7 @@ def main(snapshot_name: str | None = None) -> None:
 
     # ------------------------------------------------------------------ backtests
     stats, rets, contrib, pos_long, te_hist = [], [], [], [], []
-    for p in PROFILES:
+    for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
         res = run_overlay(P, returns, pr, sigs, ic_wf, saa, block_of, cfg)
         stats.append({"profile": p, "variant": "IC-weighted (walk-forward)",
@@ -90,8 +89,8 @@ def main(snapshot_name: str | None = None) -> None:
               f"{stats[-1]['Tracking error (realised)']:.2%}, IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"hit {stats[-1]['Hit rate']:.0%}  ({stats[-1]['Start']}..{stats[-1]['End']})")
 
-    # signal comparison (Balanced): each signal alone and an equal-weight blend, all at a fixed IC
-    saa = saa_w[("balanced", "SAA")].reindex(P.columns).fillna(0.0)
+    # signal comparison (the policy portfolio): each signal alone and an equal-weight blend, all at a fixed IC
+    saa = saa_w[(MAIN, "SAA")].reindex(P.columns).fillna(0.0)
     fixed = icc["fixed_ic"]
     variants = {f"{s.title()} only": [s] for s in sg.SIGNALS} | {"Equal-weight blend": list(sg.SIGNALS)}
     variants["Full mean-variance sizing"] = None
@@ -102,10 +101,10 @@ def main(snapshot_name: str | None = None) -> None:
             ics = {s: pd.Series(fixed if s in use else 0.0, index=returns.index) for s in sg.SIGNALS}
             cfg_v = cfg
         res = run_overlay(P, returns, pr, sigs, ics, saa, block_of, cfg_v)
-        stats.append({"profile": "balanced", "variant": name,
+        stats.append({"profile": MAIN, "variant": name,
                       **active_stats(res.net, res.gross, res.turnover, res.te)})
-        rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(profile="balanced", variant=name))
-        print(f"  balanced {name:22s} IR {stats[-1]['Information ratio (net)']:.2f}, "
+        rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(profile=MAIN, variant=name))
+        print(f"  {name:22s} IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"active {stats[-1]['Active return (net)']:.2%}")
 
     # ------------------------------------------------------------------ outputs
@@ -139,7 +138,7 @@ def main(snapshot_name: str | None = None) -> None:
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
     print("ICs used now:", {k: round(v, 3) for k, v in ics_last.items()})
-    print(live.query("profile == 'balanced'")[["decision", "score", "ic", "position", "risk_share"]]
+    print(live.query("profile == @MAIN")[["decision", "score", "ic", "position", "risk_share"]]
           .round(3).to_string(index=False))
     print("Live ex-ante TE:", {k: f"{v:.2%}" for k, v in live_te.items()})
 

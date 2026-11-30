@@ -9,14 +9,14 @@ import json
 import numpy as np
 import pandas as pd
 
-from saataa.config import OUTPUT_DIR, load_yaml
+from saataa.config import OUTPUT_DIR, load_saa_config, load_yaml
 from saataa.saa.risk_budget import LAYERS, block_active_risk, layer_table
 
 SAA, TAA = OUTPUT_DIR / "saa", OUTPUT_DIR / "taa"
 
 
 def main() -> None:
-    cfg, tcfg = load_yaml("saa.yaml"), load_yaml("taa.yaml")
+    cfg, tcfg = load_saa_config(), load_yaml("taa.yaml")
     cma = pd.read_csv(SAA / "cma.csv", index_col=0)
     corr = pd.read_csv(SAA / "correlations.csv", index_col=0)
     vol = cma["volatility"].reindex(corr.index) / 100

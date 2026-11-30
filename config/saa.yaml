@@ -8,7 +8,8 @@ as_of_note: "Market-cap splits are approximate public figures rounded for readab
 #   A sovereign-style fund using a reference-portfolio framework. The 65/35 reference follows the global
 #   equities / global bonds mix GIC has publicly disclosed for its Reference Portfolio; this model does not
 #   replicate any real fund's holdings or policy portfolio.
-#   Until Stage E, the pipeline still runs the three legacy `profiles` below; later stages switch to `reference`.
+#   Step 1: the pipeline runs one portfolio, `reference` (equities + government bonds only); its volatility,
+#   equity beta and a tracking-error budget anchor the SAA. Sensitivity references are reported in one table.
 # ---------------------------------------------------------------------------------------------
 investor:
   name: "Sovereign-style fund (USD)"
@@ -26,14 +27,6 @@ investor:
     max_equity_beta: reference
   constraints: "Long-only, no leverage, public markets only (private markets out of scope), no liabilities"
   review_cycle: "Annual SAA review; CMA inputs refreshed via a new dated snapshot (scripts/snapshot_inputs.py)"
-
-# ---------------------------------------------------------------------------------------------
-# Step 1 — Reference portfolios (legacy three profiles, used until Stage E): equities + government bonds only
-# ---------------------------------------------------------------------------------------------
-profiles:
-  conservative: {equities: 0.30, govt_bonds: 0.70}
-  balanced:     {equities: 0.60, govt_bonds: 0.40}
-  growth:       {equities: 0.80, govt_bonds: 0.20}
 
 # ---------------------------------------------------------------------------------------------
 # Step 2 / Stage 1 — Building blocks and within-block market-cap splits

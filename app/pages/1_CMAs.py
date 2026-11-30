@@ -86,7 +86,7 @@ st.caption("⚠ verify = manual estimate or approximate data source; update it i
 st.divider()
 st.subheader("Sensitivity to the cash-rate assumption")
 cs = d["cash_sens"]
-prof = st.session_state.get("profile", "balanced")
+prof = d["profile"]
 t = cs[cs["profile"] == prof].copy()
 tbl = pd.DataFrame({
     "Cash rate method": t["method"].map(lambda x: "10Y yield − term premium (default)" if "term premium" in x
@@ -103,7 +103,7 @@ tbl = pd.DataFrame({
 }).set_index("Cash rate method")
 st.dataframe(tbl, width="stretch")
 st.caption(
-    f"{prof.title()} profile. The cash rate shifts every expected return up or down by the same amount, but it also "
+    f"{d['label']} portfolio. The cash rate shifts every expected return up or down by the same amount, but it also "
     "sets how attractive bonds look versus cash. A higher assumed cash rate (e.g. the 2-year yield, which covers only "
     "2 years and includes a term premium) makes bonds look unattractive, so the SAA cuts bonds and holds cash. "
     "The default (first row) is the market-implied 10-year average.")
