@@ -1,4 +1,4 @@
-"""Strategic Asset Allocation: reference portfolio vs diversified SAA for the selected risk profile."""
+"""Strategic Asset Allocation: the 65/35 reference portfolio vs the diversified SAA."""
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
@@ -59,7 +59,7 @@ fig.add_scatter(x=bp["vol"], y=bp["expected_return"], mode="markers+text", name=
                 textfont=dict(color=pal()["muted"], size=11),
                 marker=dict(size=9, color=pal()["neutral"], line=dict(width=2, color=pal()["surface"])),
                 hovertemplate="%{text}<br>Volatility %{x:.2f}%<br>Expected return %{y:.2f}%<extra></extra>")
-for prof in ["conservative", "balanced", "growth"]:
+for prof in d["cfg"]["profiles"]:
     sp = stats_all.query("profile == @prof")
     sel = prof == p
     for s_ in PORTFOLIOS:
@@ -68,14 +68,14 @@ for prof in ["conservative", "balanced", "growth"]:
                         marker=dict(size=13 if sel else 8, color=pcm[s_], opacity=1 if sel else 0.35,
                                     symbol="circle" if s_ == "Reference" else "diamond",
                                     line=dict(width=2, color=pal()["surface"])),
-                        hovertemplate=f"{s_} ({prof.title()})<br>Volatility %{{x:.2f}}%<br>"
+                        hovertemplate=f"{s_} ({d['label']})<br>Volatility %{{x:.2f}}%<br>"
                                       "Expected return %{y:.2f}%<extra></extra>")
 sp = stats_all.query("profile == @p")
 fig.add_annotation(x=sp.loc["Volatility", "SAA"], y=sp.loc["Expected return", "SAA"],
-                   text=f"SAA ({p.title()})", showarrow=True, arrowhead=0, ax=-60, ay=-30,
+                   text="SAA", showarrow=True, arrowhead=0, ax=-60, ay=-30,
                    font=dict(color=pal()["text"], size=12), arrowcolor=pal()["muted"])
 fig.add_annotation(x=sp.loc["Volatility", "Reference"], y=sp.loc["Expected return", "Reference"],
-                   text=f"Reference ({p.title()})", showarrow=True, arrowhead=0, ax=50, ay=35,
+                   text=f"Reference ({d['label']})", showarrow=True, arrowhead=0, ax=50, ay=35,
                    font=dict(color=pal()["text"], size=12), arrowcolor=pal()["muted"])
 style(fig, height=480)
 fig.update_xaxes(title="Volatility (annual)", ticksuffix="%", range=[0, 18.5])
@@ -90,7 +90,7 @@ gap = (interp["Expanded universe"] - sp.loc["Expected return", "SAA"]) * 100
 lo = fr.groupby("frontier")["vol"].min()
 st.caption(
     f"Best achievable expected return at each risk level (long-only, block level, blended CMAs). "
-    f"At the {p.title()} risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
+    f"At the reference's risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
     f"**{gain:.0f} bp**; the SAA sits **{gap:.0f} bp** below it, the cost of its guardrails (±15pp limits around "
     f"the reference, diversifiers sized by risk budget rather than return). The expanded universe also reaches "
     f"lower risk: minimum volatility {lo['Expanded universe']:.1f}% vs {lo['Equities + government bonds']:.1f}%. "
@@ -190,6 +190,6 @@ with c2:
     for b in meta_p["binding"]:
         st.markdown(f"- {b}")
     lim = meta_p["limits"]
-    st.caption("Block limits for this profile: " + " · ".join(
+    st.caption("Block limits: " + " · ".join(
         f"{bn[b]} {lo:.0%}–{hi:.0%}" for b, (lo, hi) in lim.items()) +
         ". Equities and government bonds may move ±15pp from the reference.")

@@ -21,8 +21,10 @@ Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade fo
 
 ## How the SAA is built
 
-1. **Reference portfolio.** Only equities and government bonds, matched to risk tolerance:
-   Conservative 30/70, Balanced 60/40, Growth 80/20. Its volatility is the risk target.
+1. **Reference portfolio.** One policy portfolio for a sovereign-style fund (USD base, 20-year real-return
+   objective): **65% global equities / 35% government bonds**, the mix GIC has publicly disclosed for its Reference
+   Portfolio (this model does not replicate any real fund). Its volatility and equity beta are the risk anchor;
+   50/50 and 80/20 references are run as a sensitivity.
 2. **Expanded universe in building blocks.** Assets that move together form one block:
    *equities* (US, Europe, Japan, EM, US REITs), *government bonds* (US Treasuries 1-3Y/7-10Y/20Y+,
    global ex-US hedged, TIPS), *credit* (IG, HY, EM debt), *gold*, *commodities*, *cash*.
@@ -45,50 +47,55 @@ Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade fo
 
 ## Results (as of Oct 2026, hypothetical)
 
-| Profile | Expected return: reference → SAA | Volatility: reference → SAA | Diversifiers' share of risk | Equity share of risk | Growth-factor share of risk |
-|---|---|---|---|---|---|
-| Conservative | 5.63% → 5.37% | 6.1% → 5.2% | 0% → 10% | 63% → 41% | 66% → 51% |
-| Balanced | 6.39% → 6.31% | 9.6% → 9.0% | 0% → 10% | 92% → 73% | 90% → 81% |
-| Growth | 6.90% → 6.82% | 12.2% → 11.6% | 0% → 7% | 98% → 84% | 94% → 89% |
+| 65/35 | Reference | SAA |
+|---|---|---|
+| Equities / government bonds / credit / gold / commodities (%, rounded) | 65 / 35 / 0 / 0 / 0 | 53 / 20 / 14 / 10 / 4 |
+| Expected return (nominal) | 6.52% | 6.45% |
+| Volatility | 10.2% | 9.8% |
+| Sharpe ratio | 0.24 | 0.25 |
+| Equity beta | 0.68 | 0.63 |
+| Tracking error vs reference | – | 2.0% (budget 2%) |
+| Diversifiers' / equities' share of risk | 0% / 94% | 10% / 78% |
+| Growth-factor share of risk | 91% | 84% |
 
 These are ex-ante figures from the capital market assumptions, not backtested results (see Limitations).
 Nominal USD; subtract 2.34% expected inflation (10-year breakeven) for real returns.
-
 Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% − term premium 0.91%).
 
+Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/37/18/7/3 (volatility 8.3% → 7.6%);
+80/20 → SAA 67/5/15/9/4 (12.2% → 11.6%). The 2% tracking-error budget binds in all three.
+
 **What this shows:**
-- **The optimiser now responds to the CMAs.** "Maximise return at the reference's volatility" ran into its limits
+- **The optimiser responds to the CMAs.** "Maximise return at the reference's volatility" ran into its limits
   (three core blocks, three binding conditions), so the expected returns did not affect the weights. With
-  mean-variance utility at the reference's own risk aversion, Balanced credit moves from 13% to 20% as the weight
-  on equilibrium returns goes from 0% to 100% (`construction_comparison.csv`).
+  mean-variance utility at the reference's own risk aversion, credit moves from 11% to 20% as the weight on
+  equilibrium returns goes from 0% to 100% (`blend_sensitivity.csv`).
 - **The SAA is slightly safer than the reference, by choice.** The valuation-based CMAs give equities a lower
-  premium than equilibrium, so at the reference's risk appetite the optimiser takes less equity risk: Balanced
-  volatility 9.0% vs 9.6%, expected return 9bp lower, Sharpe 0.25 vs 0.25. The 2% tracking-error budget binds
-  and stops it de-risking further; with a 3% budget it would cut volatility to 7.8%.
-- **The weights are not precise.** Portfolios within 5bp of the optimum hold 0–20% credit and 15–38% government
-  bonds (Balanced); resampled weights span a similar range. The largest input sensitivities are the stock-bond
-  correlation, credit loss assumptions and the TE budget; the equity building blocks barely move Balanced
-  (< 1pp). Because government bonds and credit are both priced off expected cash, the cash-rate rule no longer
-  moves Balanced (0.3pp).
-- **Anchoring matters.** An unanchored optimiser on valuation-only CMAs puts 64% in credit and nothing in
-  government bonds or gold (Balanced).
-- **The SAA loses less than the reference in every stress test.** Balanced: 2008 −29% vs −34%, dot-com −14%
-  vs −21%, stagflation −12% vs −16%, 2022 −17% vs −18%. Part of this is its slightly lower risk; against a
-  portfolio with the same diversifiers at the reference's full volatility (the simple rule), the SAA still does
-  better in equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its extra government
-  bonds hurt (`stress_tests.csv`).
+  premium than equilibrium, so at the reference's risk appetite the optimiser takes less equity risk: volatility
+  9.8% vs 10.2%, expected return 7bp lower, Sharpe 0.25 vs 0.24. The 2% tracking-error budget binds and stops it
+  de-risking further; with a 3% budget it would cut volatility to 8.4% (`te_frontier.csv`).
+- **The weights are not precise.** Portfolios within 5bp of the optimum hold 0–20% credit and 10–31% government
+  bonds; resampled weights span a similar range. The largest input sensitivities are the market Sharpe ratio, the
+  stock-bond correlation, credit loss assumptions and the TE budget (each up to 6–8pp); the equity building blocks
+  and the cash-rate rule barely move the weights (< 0.5pp; `tornado.csv`).
+- **Anchoring matters.** An unanchored optimiser on valuation-only CMAs puts 55% in credit and nothing in
+  government bonds or gold.
+- **The SAA loses less than the reference in every stress test:** 2008 −32% vs −37%, dot-com −18% vs −23%,
+  stagflation −13% vs −17%, 2022 −17% vs −19%. Part of this is its slightly lower risk; against a portfolio with
+  the same diversifiers at the reference's full volatility (the simple rule), the SAA still does better in
+  equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its extra government bonds hurt
+  (`stress_tests.csv`).
 - **Over 20 years the SAA trades a little median return for a better bad case.** In 10,000 simulated 20-year
-  paths (real terms, block bootstrap of history re-centred to the CMAs), Balanced median real return 3.80% vs
-  3.86% for the reference; 1-in-20 bad case −0.82% vs −1.10% a year; chance of losing money after inflation 8.6%
-  vs 10.0%; typical worst real drawdown −28% vs −32%. The SAA beats the reference on 46% of paths, as expected of
-  a slightly lower-risk portfolio. Conservative gives up more median return (2.98% vs 3.26%) because its SAA
-  takes noticeably less risk (`outcomes.csv`).
-- **Risk budget by layer.** Of the live Balanced portfolio's 9.3% volatility, the reference contributes 9.2pp, the
-  SAA decisions −0.3pp and the TAA tilts +0.3pp. Active risk vs the reference is 2.4%: 72% from the SAA layer
-  (full 2% budget used, mostly gold) and 28% from the TAA (1.2% of its 2% budget, IR ≈ 0.4 both ex-ante and in the
-  backtest). The two layers are nearly uncorrelated (0.1), so their risks partly offset (`risk_budget.csv`).
-- **Diversifiers are kept within budget.** Gold and commodities take 7–10% of risk; equities' share of risk falls
-  by 14–23pp, growth's factor share by 5–15pp. The factor view is a diagnostic.
+  paths (real terms, block bootstrap of history re-centred to the CMAs): median real return 3.91% vs 3.95% a
+  year; 1-in-20 bad case −1.04% vs −1.30%; chance of losing money after inflation 9.4% vs 10.6%; typical worst real
+  drawdown −31% vs −34%. The SAA beats the reference on 47% of paths, as expected of a slightly lower-risk
+  portfolio (`outcomes.csv`).
+- **Risk budget by layer.** Of the live portfolio's 10.0% volatility, the reference contributes 9.9pp, the SAA
+  decisions −0.2pp and the TAA tilts +0.3pp. Active risk vs the reference is 2.5%: 72% from the SAA layer (full 2%
+  budget used, mostly gold) and 28% from the TAA (1.1% of its 2% budget). The two layers are nearly uncorrelated
+  (0.2), so their risks partly offset (`risk_budget.csv`).
+- **Diversifiers are kept within budget.** Gold and commodities take 10% of risk; equities' share of risk falls
+  by 16pp, growth's factor share by 7pp. The factor view is a diagnostic.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
   estimates are flagged for verification.
 
@@ -114,24 +121,21 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 
 ## TAA results (walk-forward backtest, Feb 2000 – Oct 2026, hypothetical)
 
-| Profile | Active return (net) | Tracking error | Information ratio | Hit rate |
+| Portfolio | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---|---|---|---|
-| Conservative | +0.66% | 1.31% | 0.50 | 59% |
-| Balanced | +0.61% | 1.42% | 0.43 | 57% |
-| Growth | +0.65% | 1.38% | 0.47 | 58% |
+| 65/35 SAA + TAA | +0.66% | 1.43% | 0.46 | 59% |
 
 **What this shows:**
 - **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
   and 5-year reversal (value) *lost* money over this period (IR −0.3).
 - **Weighting by IC matters more than adding signals.** An equal-weight blend of all four signals earns an IR of
   about 0.08, because value cancels momentum. Walk-forward IC weighting learns to drop value without hindsight
-  (its IC has been negative since the 1990s) and earns an IR of 0.43.
+  (its IC has been negative since the 1990s) and earns an IR of 0.46.
 - **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives a similar IR (0.48), but
-  it treats correlated views as substitutes and concentrates in a few positions (2 of 9 today). Without the sign
+  it treats correlated views as substitutes and concentrates in a few positions. Without the sign
   rule it would even take positions against their own signal as hedges. Risk budgeting keeps every view visible
   and is easier to explain to an investment committee.
-- **About 1.1% of the 2% budget is used on average.** The ±5pp limits and long-only constraint bind first. Credit
-  tilts are small because the SAA holds little credit.
+- **About 1.15% of the 2% budget is used on average.** The ±5pp limits and long-only constraint bind first.
 - **Honest caveats.** The SAA is held at today's weights. Before ETFs existed, legs use documented proxies, and
   the TAA's ICs and design choices were made on this same history.
 
@@ -142,7 +146,7 @@ python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate 
 pip install -e ".[dev]"
 cp .env.example .env                                 # then add your free FRED_API_KEY (fred.stlouisfed.org)
 python scripts/snapshot_inputs.py                    # download all inputs and freeze them in data/inputs/<as_of>/
-python scripts/run_saa.py                            # CMAs -> SAA for all profiles, from the latest snapshot
+python scripts/run_saa.py                            # CMAs -> SAA for the 65/35 policy, from the latest snapshot
 python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
 python scripts/run_risk_budget.py                    # risk budget by layer: reference -> SAA -> TAA
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
@@ -150,13 +154,13 @@ pytest                                               # unit tests
 ```
 
 Every run reads a frozen, dated input snapshot, so reruns give identical results; refresh the data by creating
-a new snapshot (`--snapshot NAME` picks an older one). All settings live in [`config/saa.yaml`](config/saa.yaml) (profiles, block splits, CMA inputs, risk budgets, limits)
+a new snapshot (`--snapshot NAME` picks an older one). All settings live in [`config/saa.yaml`](config/saa.yaml) (investor policy and reference, block splits, CMA inputs, risk budgets, limits)
 and [`config/taa.yaml`](config/taa.yaml) (decisions, signals, IC, tracking-error budget, discretionary overlay).
 
 ## Layout
 
 ```
-config/saa.yaml       Phase 1 settings (profiles, blocks, CMAs, risk budgets, limits)
+config/saa.yaml       Phase 1 settings (investor policy, blocks, CMAs, risk budgets, limits)
 config/taa.yaml       Phase 2 settings (decisions, signals, sizing, overlay)
 config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, dated input snapshots, ETF + proxy return splicing

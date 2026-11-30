@@ -30,7 +30,7 @@ c[2].metric("Information ratio", f"{bt['Information ratio (net)']:.2f}", delta=f
 c[3].metric("Hit rate", f"{bt['Hit rate']:.0%}", delta="months beating the SAA", delta_color="off", delta_arrow="off")
 c[4].metric("Turnover (one-way, annual)", f"{bt['Turnover (one-way, annual)']:.0%}",
             delta=f"max drawdown {bt['Max active drawdown']:.1%}", delta_color="off", delta_arrow="off")
-st.caption(f"{p.title()} profile, {bt['Start']} to {bt['End']} ({int(bt['Months'])} months). The SAA is held at "
+st.caption(f"{d['label']} portfolio, {bt['Start']} to {bt['End']} ({int(bt['Months'])} months). The SAA is held at "
            "today's weights, so the test measures the tilts only. Costs: "
            f"{cfg['backtest']['cost_bps']}bp per unit of one-way turnover.")
 
@@ -49,13 +49,13 @@ st.plotly_chart(fig, width="stretch")
 
 # ---------------------------------------------------------------- signal comparison
 st.divider()
-st.subheader("Do the signals diversify each other? (Balanced)")
+st.subheader("Do the signals diversify each other?")
 VARIANTS = [f"{s.title()} only" for s in SIGNALS] + ["Equal-weight blend", "Full mean-variance sizing", MAIN]
 vcm = color_map(VARIANTS)
 left, right = st.columns([1, 1], gap="large")
 with left:
     fig = go.Figure()
-    rb = t["rets"].query("profile == 'balanced'")
+    rb = t["rets"].query("profile == @p")
     for v in VARIANTS:
         g = rb[rb["variant"] == v].set_index("date")["net"]
         if g.empty:
@@ -68,12 +68,12 @@ with left:
     style(fig, height=400, yfmt="+.0%")
     st.plotly_chart(fig, width="stretch")
 with right:
-    sv = stats.query("profile == 'balanced'").set_index("variant").reindex(VARIANTS)
+    sv = stats.query("profile == @p").set_index("variant").reindex(VARIANTS)
     tbl = sv[["Active return (net)", "Information ratio (net)", "Hit rate"]].rename_axis(None)
     tbl.columns = ["Active return", "IR", "Hit rate"]
     st.dataframe(tbl.style.format({"Active return": "{:+.2%}", "IR": "{:.2f}", "Hit rate": "{:.0%}"}),
                  width="stretch")
-    rw = t["rets"].query("profile == 'balanced'").pivot(index="date", columns="variant", values="net")
+    rw = t["rets"].query("profile == @p").pivot(index="date", columns="variant", values="net")
     sig_only = [f"{s.title()} only" for s in SIGNALS]
     cc = rw[sig_only].corr().values
     avg_corr = cc[np.triu_indices_from(cc, 1)].mean()

@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from saataa.config import OUTPUT_DIR, load_universe, load_yaml
+from saataa.config import OUTPUT_DIR, load_saa_config, load_universe, portfolio_label
 from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns, cash_return
 from saataa.factors.exposures import estimate_factor_model, portfolio_factor_risk
@@ -99,7 +99,7 @@ def block_correlations(corr: pd.DataFrame, blocks: dict) -> pd.DataFrame:
 def main(snapshot_name: str | None = None) -> None:
     snap = snapshot.activate(snapshot_name)
     print(f"Inputs: snapshot {snap.name}")
-    uni, cfg = load_universe(), load_yaml("saa.yaml")
+    uni, cfg = load_universe(), load_saa_config()
     tickers = sorted({a["ticker"] for a in uni["assets"]} | set(uni["factor_series"])
                      | set(uni.get("long_history_series", [])))
     raw = sources.yahoo_monthly(tickers)
@@ -142,6 +142,20 @@ def main(snapshot_name: str | None = None) -> None:
         print(f"{p:13s} SAA vs ref: exp. return {res.stats.loc['Expected return', 'SAA']:.2f}% vs "
               f"{res.stats.loc['Expected return', 'Reference']:.2f}%, vol {res.stats.loc['Volatility', 'SAA']:.2f}%, "
               f"Sharpe {res.stats.loc['Sharpe', 'SAA']:.2f} vs {res.stats.loc['Sharpe', 'Reference']:.2f}")
+
+    # Reference sensitivity (Stage E): the same process anchored to other equity/bond references, in one table
+    ref_sens = []
+    for ref in [cfg["investor"]["reference"]] + cfg["investor"]["sensitivity_references"]:
+        r = build_saa(dict(ref), W, cov_full, cma["blended_excess"], cash, cfg["blocks"], cfg["stage2"],
+                      mu_equilibrium=cma["equilibrium_excess"])
+        s_ = r.stats
+        ref_sens.append({"reference": portfolio_label(ref), "policy": ref == cfg["investor"]["reference"],
+                         "converged": r.converged,
+                         **{f"{k}_{c.lower()}": s_.loc[m, c] for c in ("Reference", "SAA")
+                            for k, m in [("expected_return", "Expected return"), ("volatility", "Volatility"),
+                                         ("sharpe", "Sharpe"), ("equity_beta", "Equity beta")]},
+                         "tracking_error": s_.loc["Tracking error vs reference", "SAA"],
+                         "binding": "; ".join(r.binding), **{f"w_{b}": v for b, v in r.blocks.items()}})
 
     # Construction methods compared (Stage C): the adopted utility optimiser with the risk anchor vs the two
     # optimisers it replaces. "Responds to CMAs" = largest block-weight change between 0% and 100% equilibrium.
@@ -401,6 +415,7 @@ def main(snapshot_name: str | None = None) -> None:
     pd.DataFrame(unanch_rows).to_csv(OUT / "unanchored_mvo.csv", index=False)
     pd.concat(tef_rows).to_csv(OUT / "te_frontier.csv", index=False)
     tornado.to_csv(OUT / "tornado.csv", index=False)
+    pd.DataFrame(ref_sens).to_csv(OUT / "reference_sensitivity.csv", index=False)
     stress.to_csv(OUT / "stress_tests.csv", index=False)
     factor_moves.rename_axis("factor").to_csv(OUT / "stress_factor_moves.csv")
     outcomes.to_csv(OUT / "outcomes.csv", index=False)
@@ -412,6 +427,7 @@ def main(snapshot_name: str | None = None) -> None:
     block_pts.rename_axis("block").to_csv(OUT / "block_points.csv")
     meta = {
         "as_of": max(fred_dates.values()),
+        "portfolio": portfolio_label(cfg["investor"]["reference"]), "investor": cfg["investor"]["name"],
         "inputs_snapshot": snap.name, "inputs_manifest": snapshot.manifest(snap),
         "cov_window": " + ".join(f"{w['start']} to {w['end']} ({w['weight']:.0%})" for w in info["cov_windows"]),
         "cov_windows": info["cov_windows"], "long_proxy_months": long_proxy_months,

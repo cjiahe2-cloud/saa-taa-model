@@ -29,6 +29,24 @@ def load_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
+MAIN = "main"   # key of the single policy portfolio in outputs (Stage E)
+
+
+def portfolio_label(ref: dict) -> str:
+    """'65/35' for {equities: 0.65, govt_bonds: 0.35}."""
+    return f"{ref['equities'] * 100:.0f}/{ref['govt_bonds'] * 100:.0f}"
+
+
+def load_saa_config() -> dict:
+    """saa.yaml with `profiles` derived from the investor policy: one portfolio, the reference (Stage E).
+    Sensitivity references are run separately (one table), not as profiles."""
+    cfg = load_yaml("saa.yaml")
+    if "profiles" in cfg:
+        raise ValueError("saa.yaml: `profiles` is retired; set investor.reference instead")
+    cfg["profiles"] = {MAIN: dict(cfg["investor"]["reference"])}
+    return cfg
+
+
 def load_universe() -> dict:
     return load_yaml("universe.yaml")
 
