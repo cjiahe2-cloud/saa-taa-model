@@ -11,6 +11,7 @@ dependencies = ["pandas", "numpy", "scipy", "statsmodels", "yfinance", "requests
 
 [project.optional-dependencies]
 dev = ["pytest"]
+paper = ["python-docx"]          # Word version of the SAA paper (scripts/paper_to_docx.py)
 
 [tool.setuptools.packages.find]
 where = ["src"]
