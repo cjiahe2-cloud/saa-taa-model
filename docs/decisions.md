@@ -86,6 +86,7 @@ Status: **Decided** = fixed and in use. **Proposed** = to be confirmed before th
 | 2026-11-29 | Core optimiser | Mean-variance kept, with risk anchor above | Demonstrates MVO with a real trade-off | Decided |
 | 2026-11-29 | Resampling | Michaud resampling as a weight-dispersion diagnostic, not the adopted portfolio | Averaging corner solutions produces artificial interior weights | Decided |
 | 2026-11-22 | Diversifier risk budgets | Gold 7%, commodities 3% of risk; caps 10% and 5% | "Maximise inclusion within a risk budget"; note: the 10% total never binds on its own (review M2) | Decided |
+| 2026-11-30 | Gold size reviewed (F2) | Kept: gold risk budget 7%, cap 10% (SAA weight 10.0%). The cap, not the risk budget, sets gold's size, and is stated as a deliberate policy limit (paper footnote) | 10% is above what mainstream sovereign funds disclose and gold uses about two-thirds of the 2% TE. Accepted because private real assets, peers' main inflation hedge, are out of scope. Alternatives tested in scratch runs: caps 5%/7.5%, risk budgets 4%/5%, gold correlations +0.2/+0.3. Each cut gold to 5.6–7.7% but cost 4–12bp of expected return (the freed TE is spent de-risking) and pushed credit to its 20% limit; inflation-scenario losses changed by ≤ 0.4pp. A 5% risk budget (gold 7.7%, credit 20%) was built and rejected because credit sat on its limit | Decided |
 
 ## Data and reproducibility (Stage A)
 
