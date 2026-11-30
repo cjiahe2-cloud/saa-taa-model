@@ -7,6 +7,29 @@ interactive dashboard.
 
 > Hypothetical model for educational and research purposes only. Not investment advice. Public data only.
 
+## What this demonstrates
+
+An institutional-style portfolio optimiser, built in Python (NumPy, SciPy, pandas):
+
+- **Constrained mean-variance optimisation.** Utility = expected return − (λ/2) × variance, with λ implied by the
+  reference portfolio, solved under tracking-error, equity-beta, volatility and policy limits
+  ([`hierarchical.py`](src/saataa/saa/hierarchical.py)).
+- **Two-stage hierarchical construction.** Market-cap weights inside each block of similar assets; the optimiser
+  only chooses between blocks. Gold and commodities are sized by risk budget (Euler risk contributions), and the
+  two stages iterate to convergence.
+- **Inputs built, not assumed.** Reverse-optimised equilibrium returns blended with building-block forecasts
+  (yields, term premia, credit spreads, CAPE); covariance from 10- and 20-year windows with Ledoit-Wolf shrinkage
+  ([`cma.py`](src/saataa/saa/cma.py)).
+- **Tests of the optimiser itself.** Efficient frontiers, near-optimal ranges, resampling, a one-input-at-a-time
+  sensitivity (tornado), a tracking-error frontier and an unconstrained comparison.
+- **Risk and outcomes.** Historical and hypothetical stress tests, a 10,000-path simulation of 20-year real
+  returns, and tracking-error decomposition by block.
+- **Governance.** Dated decision log, frozen input snapshots, rebalancing and review rules, and an
+  investment-committee [paper](docs/saa-paper.md) generated from the outputs.
+
+Also: a tactical layer (IC-weighted signals, risk-budgeted tilts, walk-forward backtest), a Streamlit dashboard and
+72 unit tests.
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -53,7 +76,7 @@ Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-st
 | 65/35 | Reference | SAA |
 |---|---|---|
 | Equities / government bonds / credit / gold / commodities (%, rounded) | 65 / 35 / 0 / 0 / 0 | 53 / 20 / 14 / 10 / 4 |
-| Expected return (nominal) | 6.52% | 6.45% |
+| Expected return (nominal) | 6.51% | 6.45% |
 | Volatility | 10.2% | 9.8% |
 | Sharpe ratio | 0.24 | 0.25 |
 | Equity beta | 0.68 | 0.63 |
