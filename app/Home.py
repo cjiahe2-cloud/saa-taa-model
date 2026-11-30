@@ -94,7 +94,7 @@ for prof in d["cfg"]["profiles"]:
                         marker=dict(size=13 if sel else 8, color=pcm[s_], opacity=1 if sel else 0.35,
                                     symbol="circle" if s_ == "Reference" else "diamond",
                                     line=dict(width=2, color=pal()["surface"])),
-                        hovertemplate=f"{s_} ({d['label']})<br>Volatility %{{x:.2f}}%<br>"
+                        hovertemplate=(s_ if s_ == "SAA" else f"{s_} ({d['label']})") + "<br>Volatility %{x:.2f}%<br>"
                                       "Expected return %{y:.2f}%<br><br>%{customdata}<extra></extra>")
 sp = stats_all.query("profile == @p")
 fig.add_annotation(x=sp.loc["Volatility", "SAA"], y=sp.loc["Expected return", "SAA"],
