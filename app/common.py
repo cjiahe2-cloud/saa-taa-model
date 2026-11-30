@@ -14,11 +14,8 @@ MAIN = "main"   # key of the single policy portfolio in outputs (matches saataa.
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "output" / "saa"
 
-DISCLAIMER = (
-    "Hypothetical model for educational and research purposes only. Not investment advice or a recommendation. "
-    "Expected returns are model assumptions, not forecasts of actual results. "
-    "Personal project using public data only; views are not those of any employer."
-)
+DISCLAIMER = ("Hypothetical model using public data. Not investment advice. "
+              "Personal project; views are not those of any employer.")
 
 # Reference palette (dataviz skill, references/palette.md). Categorical order is fixed, never cycled.
 PALETTE = {
@@ -121,12 +118,10 @@ def header(title: str, subtitle: str) -> dict:
     with st.sidebar:
         profile = MAIN
         prof = d["cfg"]["profiles"][profile]
-        st.caption(f"**{d['cfg']['investor']['name']}**")
-        st.caption(f"Reference portfolio: {prof['equities']:.0%} global equities / {prof['govt_bonds']:.0%} "
-                   "government bonds")
-        st.divider()
-        st.caption(f"Market data as of **{d['meta']['as_of']}** · risk estimated on "
-                   f"{d['meta']['cov_window']}")
+        as_of = pd.Timestamp(d["meta"]["as_of"]).strftime("%d %b %Y").lstrip("0")
+        st.caption(f"**{d['cfg']['investor']['name']}**  \n"
+                   f"Reference: {prof['equities'] * 100:.0f}/{prof['govt_bonds'] * 100:.0f} equities/bonds  \n"
+                   f"Data as of {as_of}")
         st.divider()
         st.caption(DISCLAIMER)
     d["profile"] = profile
