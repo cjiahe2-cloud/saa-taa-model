@@ -16,8 +16,11 @@ interactive dashboard.
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
-Design details: [SPEC.md](SPEC.md). In progress: an institutional SAA upgrade for a sovereign-style fund
-([plan](docs/design/institutional-saa-plan.md), [decision log](docs/decisions.md)).
+**Main deliverable: the [SAA paper](docs/saa-paper.md)** ([Word version](docs/saa-paper.docx)), an investment
+committee-style review of the 65/35 policy portfolio, generated from the model outputs.
+
+Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-style fund:
+[plan](docs/design/institutional-saa-plan.md), [decision log](docs/decisions.md).
 
 ## How the SAA is built
 
@@ -161,6 +164,8 @@ python scripts/snapshot_inputs.py                    # download all inputs and f
 python scripts/run_saa.py                            # CMAs -> SAA for the 65/35 policy, from the latest snapshot
 python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
 python scripts/run_risk_budget.py                    # risk budget by layer: reference -> SAA -> TAA
+python scripts/make_saa_paper.py                     # SAA paper (docs/saa-paper.md) from the outputs
+pip install -e ".[paper]" && python scripts/paper_to_docx.py   # optional: Word version of the paper
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
 pytest                                               # unit tests
 ```
