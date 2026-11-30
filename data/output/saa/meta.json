@@ -153,6 +153,41 @@
     "history_inflation_mean": 2.577087770409578,
     "history_inflation_vol": 1.072412784700775
   },
+  "policies": {
+    "currency": {
+      "equities": "Unhedged. For a USD investor, foreign currency exposure diversifies equity risk; the CMAs assume constant real exchange rates (no expected currency return).",
+      "bonds": "Non-USD government bonds hedged to USD (BNDX), so the bond block stays a low-risk, defensive asset.",
+      "credit": "USD-denominated (IG, HY, EM USD debt): no currency exposure.",
+      "real_assets": "Gold and commodities are priced in USD: unhedged by construction."
+    },
+    "rebalancing": {
+      "check": "monthly",
+      "wide_blocks": [
+        "equities"
+      ],
+      "wide_pp": 3.0,
+      "band_pp": 2.0,
+      "band_relative": 0.25,
+      "zero_weight_max_pp": 1.0,
+      "trade_fraction": 0.5,
+      "funding": "Proceeds go to (or come from) the in-range blocks furthest from their own SAA weights, in proportion to their gap",
+      "cash_flows_first": "Inflows and outflows are directed to the blocks furthest from their SAA weights before any trade",
+      "example_drift": {
+        "block": "equities",
+        "move_pp": 4.0
+      }
+    },
+    "review": {
+      "regular": "Annual SAA review with refreshed CMAs (new dated input snapshot); full review of the reference, universe and method every 5 years",
+      "block_change_pp": 5.0,
+      "other_triggers": "Tracking error vs reference above budget; equity beta above the reference's; a change in the fund's objective or risk appetite"
+    },
+    "horizons": {
+      "saa": "10-year CMAs (years 11-20 at equilibrium in the outcome simulation); valuation views enter only through the 10-year CMAs",
+      "taa": "1-12 month signals around the SAA (TAA is out of scope for the current SAA work)"
+    },
+    "total_active_risk": "Deferred: a single active-risk budget vs the reference (SAA + TAA) is set when the TAA is revisited"
+  },
   "binding": {
     "main": {
       "binding": [
@@ -188,5 +223,5 @@
       }
     }
   },
-  "generated": "2026-11-30 08:55"
+  "generated": "2026-11-30 09:17"
 }

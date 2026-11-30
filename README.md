@@ -99,6 +99,18 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
   estimates are flagged for verification.
 
+## Governance (stated policy, `investor.policies` in `config/saa.yaml`)
+
+- **Currency:** foreign equities unhedged (diversifies a USD investor; the CMAs assume no currency return);
+  non-USD government bonds hedged to USD; credit, gold and commodities are USD-priced.
+- **Rebalancing:** checked monthly; trades happen only when a block leaves its range. Equities ±3pp; other blocks
+  ±2pp or ±25% of their weight, whichever is smaller (commodities ±0.9pp). Outside the range, trade halfway back
+  to the SAA weight; cash flows are used first. Example: a rally lifts equities from 53% to 57% → sell 2pp, spread
+  over the underweight blocks (`rebalancing_example.csv`).
+- **Review:** annual, with refreshed CMAs; a full review every 5 years. An early review is triggered if a refresh
+  moves any block by more than 5pp, or tracking error or equity beta exceed their limits; each run checks this
+  (`review_triggers.csv`).
+
 ## How the TAA works
 
 Tilts around the SAA, built the way the doc describes: systematic signals, confidence measured by the
@@ -166,7 +178,7 @@ config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, dated input snapshots, ETF + proxy return splicing
 src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation),
                       diagnostics.py, stress.py (stress tests), outcomes.py (20-year outcome simulation),
-                      risk_budget.py (risk by layer)
+                      risk_budget.py (risk by layer), governance.py (rebalancing, review triggers)
 src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
 src/saataa/factors    four-factor model (factor risk report for the SAA; fuller use in Phase 3)
 scripts/snapshot_inputs.py  download and freeze all inputs (dated snapshot)
@@ -177,6 +189,8 @@ app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs,
 
 ## Limitations
 
+- The stress tests and the outcome simulation reset to SAA weights every month; the range-based rebalancing policy
+  is stated, not simulated.
 - **The SAA is ex-ante only.** It is built once on current data and has no historical backtest: its inputs
   (trailing P/E, ICE BofA credit yields, market-cap splits) have no free point-in-time history. The TAA backtest
   holds today's SAA weights throughout and measures only the active return of the tilts.
