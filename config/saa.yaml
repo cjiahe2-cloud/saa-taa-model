@@ -247,6 +247,25 @@ stress_tests:
     - {name: "Inflation scare (rates up)", shocks_sd: {growth: -0.5, duration: -2.0, inflation: 1.0}}
 
 # ---------------------------------------------------------------------------------------------
+# Stage D2 outcome simulation (reported, never used to set the SAA): 20-year real (CPI-adjusted) outcomes.
+#   Stationary block bootstrap of monthly excess returns and CPI inflation (sampled together), re-coloured to
+#   the CMA covariance and re-centred to the CMA means and expected inflation. Years 1-10 use the blended CMAs,
+#   years 11-20 the equilibrium returns; cash held at the CMA cash rate. Each path draws its own expected
+#   returns (mean uncertainty). Parametric i.i.d. normal and no-mean-uncertainty versions are checks.
+#   One set of random draws (common random numbers) for every portfolio.
+# ---------------------------------------------------------------------------------------------
+outcomes:
+  n_paths: 10000
+  years: 20
+  horizons: [10, 20]
+  switch_year: 10                  # blended CMAs for years 1-10, equilibrium afterwards
+  history_months: 240              # history sampled (= the 20-year covariance window)
+  mean_block_months: 18            # stationary bootstrap mean block length (12-24 months per the plan)
+  mean_uncertainty_years: 20       # per-path means ~ N(CMA, cov / 20): uncertainty of a 20-year sample mean
+  drawdown_threshold: -0.25        # report the chance of a real drawdown worse than this
+  seed: 20261130
+
+# ---------------------------------------------------------------------------------------------
 # Factor risk report (diagnostic, not used in the optimisation)
 #   Decomposes Reference and SAA risk into the four macro factors (growth, duration, inflation,
 #   defensiveness), because block-level risk shares hide that credit and REITs are largely growth risk.

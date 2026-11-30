@@ -77,6 +77,12 @@ Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% −
   portfolio with the same diversifiers at the reference's full volatility (the simple rule), the SAA still does
   better in equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its extra government
   bonds hurt (`stress_tests.csv`).
+- **Over 20 years the SAA trades a little median return for a better bad case.** In 10,000 simulated 20-year
+  paths (real terms, block bootstrap of history re-centred to the CMAs), Balanced median real return 3.80% vs
+  3.86% for the reference; 1-in-20 bad case −0.82% vs −1.10% a year; chance of losing money after inflation 8.6%
+  vs 10.0%; typical worst real drawdown −28% vs −32%. The SAA beats the reference on 46% of paths, as expected of
+  a slightly lower-risk portfolio. Conservative gives up more median return (2.98% vs 3.26%) because its SAA
+  takes noticeably less risk (`outcomes.csv`).
 - **Diversifiers are kept within budget.** Gold and commodities take 7–10% of risk; equities' share of risk falls
   by 14–23pp, growth's factor share by 5–15pp. The factor view is a diagnostic.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
@@ -149,7 +155,8 @@ config/saa.yaml       Phase 1 settings (profiles, blocks, CMAs, risk budgets, li
 config/taa.yaml       Phase 2 settings (decisions, signals, sizing, overlay)
 config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, dated input snapshots, ETF + proxy return splicing
-src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation)
+src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation),
+                      diagnostics.py, stress.py (stress tests), outcomes.py (20-year outcome simulation)
 src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
 src/saataa/factors    four-factor model (factor risk report for the SAA; fuller use in Phase 3)
 scripts/snapshot_inputs.py  download and freeze all inputs (dated snapshot)

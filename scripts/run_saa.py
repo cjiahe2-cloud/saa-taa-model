@@ -20,6 +20,7 @@ from saataa.saa.cma import (CASH_METHODS, build_cma, cape_valuation, covariance,
                             shift_correlation, split_matrix, yahoo_trailing_pe)
 from saataa.saa.diagnostics import near_optimal_range, resampled_weights, simple_rule, te_frontier, unanchored_mvo
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
+from saataa.saa.outcomes import annualised, outcome_summary, simulate_real_returns, wealth_fan
 from saataa.saa.stress import equity_crash, factor_scenario, historical_replay
 
 OUT = OUTPUT_DIR / "saa"
@@ -315,6 +316,53 @@ def main(snapshot_name: str | None = None) -> None:
     factor_moves = pd.DataFrame({sc["name"]: factor_scenario(fmodel.betas, fmodel.factor_cov,
                                                              weights[(p, "SAA")], sc["shocks_sd"])[1]
                                  for sc in stc["factor_scenarios"]})
+    # Stage D2 outcome simulation: 20-year real outcomes, Reference vs SAA vs simple rule (common random numbers)
+    oc = cfg["outcomes"]
+    hist = excess_long[list(cov.index)].dropna().iloc[-oc["history_months"]:]
+    cpi = sources.fred_series("CPIAUCSL")
+    if cpi is None:
+        raise RuntimeError("CPIAUCSL missing from the input snapshot (needed for real outcomes)")
+    cpi_gaps = [f"{d:%Y-%m}" for d in cpi.loc[hist.index[0]:].index[cpi.loc[hist.index[0]:].isna()]]
+    cpi = np.exp(np.log(cpi).interpolate(limit_area="inside"))   # e.g. Oct 2025 (not published: US shutdown)
+    infl_hist = cpi.pct_change().reindex(hist.index)
+    if len(hist) < oc["history_months"] or infl_hist.isna().any():
+        raise RuntimeError("Outcome simulation needs a full history of excess returns and CPI")
+    phases = [(12 * oc["switch_year"], cma["blended_excess"].drop("cash") / 100),
+              (12 * (oc["years"] - oc["switch_year"]), cma["equilibrium_excess"].drop("cash") / 100)]
+    sims = {"Bootstrap (adopted)": ("bootstrap", oc["mean_uncertainty_years"]),
+            "Bootstrap, no mean uncertainty": ("bootstrap", None),
+            "Parametric (normal, i.i.d.)": ("parametric", oc["mean_uncertainty_years"])}
+    outcome_rows, fan_rows = [], []
+    for p in cfg["profiles"]:
+        rule_w = simple_rule(results[p], Sb, mub, cash)["weights"]
+        ports = {"Reference": weights[(p, "Reference")], "SAA": weights[(p, "SAA")],
+                 "Simple rule (reference volatility)": Wb @ rule_w}
+        for sim_name, (method, unc_years) in sims.items():
+            real = simulate_real_returns(ports, hist, infl_hist, phases, cov, cash / 100,
+                                         info["expected_inflation"] / 100, oc["n_paths"], oc["mean_block_months"],
+                                         unc_years, oc["seed"], method=method)
+            target = float(np.median(annualised(real["Reference"], oc["years"])))
+            for port, r in real.items():
+                st = results[p].stats
+                vol = st.loc["Volatility", "SAA" if port == "SAA" else "Reference"]
+                ex_ante = (st.loc["Expected return", "SAA" if port == "SAA" else "Reference"] - vol ** 2 / 200
+                           - info["expected_inflation"]) if port != "Simple rule (reference volatility)" else np.nan
+                outcome_rows.append({"profile": p, "simulation": sim_name, "portfolio": port,
+                                     "cma_geometric_real_10y": ex_ante,
+                                     "target_reference_median_real": target * 100,
+                                     **outcome_summary(r, oc["horizons"], target, oc["drawdown_threshold"],
+                                                       None if port == "Reference" else real["Reference"])})
+                if sim_name.startswith("Bootstrap (adopted)"):
+                    fan_rows.append(wealth_fan(r, oc["years"]).assign(profile=p, portfolio=port))
+    outcomes = pd.DataFrame(outcome_rows)
+    outcome_fan = pd.concat(fan_rows).reset_index()
+    for p in cfg["profiles"]:
+        o = outcomes[(outcomes["profile"] == p) & (outcomes["simulation"] == "Bootstrap (adopted)")] \
+            .set_index("portfolio")
+        print(f"{p:13s} 20y real return median ref {o.loc['Reference', '20y real return p50']:.2f}% "
+              f"SAA {o.loc['SAA', '20y real return p50']:.2f}%; p5 ref {o.loc['Reference', '20y real return p5']:.2f}% "
+              f"SAA {o.loc['SAA', '20y real return p5']:.2f}%; P(SAA beats ref) {o.loc['SAA', '20y P(beats reference)']:.0f}%")
+
     for p in cfg["profiles"]:
         g = frisk[p]
         print(f"{p:13s} growth share of risk: {g.loc['growth', 'Reference']:.0%} -> {g.loc['growth', 'SAA']:.0%}")
@@ -355,6 +403,8 @@ def main(snapshot_name: str | None = None) -> None:
     tornado.to_csv(OUT / "tornado.csv", index=False)
     stress.to_csv(OUT / "stress_tests.csv", index=False)
     factor_moves.rename_axis("factor").to_csv(OUT / "stress_factor_moves.csv")
+    outcomes.to_csv(OUT / "outcomes.csv", index=False)
+    outcome_fan.to_csv(OUT / "outcome_fan.csv", index=False)
     lp = (source_long == "long_proxy")
     long_proxy_months = {a: f"{lp.index[lp[a]][0]:%Y-%m} to {lp.index[lp[a]][-1]:%Y-%m}"
                          for a in lp.columns if lp[a].any()}
@@ -374,6 +424,10 @@ def main(snapshot_name: str | None = None) -> None:
         "factor_window": f"{factors.index[-fr_cfg['window_months']:][0]:%Y-%m} to {factors.index[-1]:%Y-%m}",
         "factor_r2": fmodel.r2.round(2).to_dict(),
         "resampling": {**cfg["diagnostics"]["resampling"], "counts": resampling_counts},
+        "outcomes": {**oc, "history": f"{hist.index[0]:%Y-%m} to {hist.index[-1]:%Y-%m}",
+                     "cpi_interpolated_months": cpi_gaps,
+                     "history_inflation_mean": float(infl_hist.mean() * 12 * 100),
+                     "history_inflation_vol": float(infl_hist.std() * np.sqrt(12) * 100)},
         "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
