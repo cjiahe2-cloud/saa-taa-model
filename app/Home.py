@@ -48,11 +48,16 @@ fr, stats_all = d["frontier"], d["stats"]
 FRONTIERS = ["Equities + government bonds", "Expanded universe"]
 fcm = {"Equities + government bonds": pcm["Reference"], "Expanded universe": pcm["SAA"]}
 fig = go.Figure()
+MIX = [("equities", "Equities"), ("govt_bonds", "Govt bonds"), ("credit", "Credit"), ("gold", "Gold"),
+       ("commodities", "Commodities")]
 for name in FRONTIERS:
     g = fr[fr["frontier"] == name]
+    mix = g[[c for c, _ in MIX]].fillna(0.0)
+    hover_mix = ["<br>".join(f"{lab} {r[c]:.0%}" for c, lab in MIX if r[c] > 0.005) for _, r in mix.iterrows()]
     fig.add_scatter(x=g["vol"], y=g["expected_return"], mode="lines", name=name,
-                    line=dict(width=2, color=fcm[name]),
-                    hovertemplate=name + "<br>Volatility %{x:.2f}%<br>Expected return %{y:.2f}%<extra></extra>")
+                    line=dict(width=2, color=fcm[name]), customdata=hover_mix,
+                    hovertemplate=name + "<br>Volatility %{x:.2f}%<br>Expected return %{y:.2f}%<br><br>"
+                                         "%{customdata}<extra></extra>")
 bp = d["block_pts"].drop(index="cash", errors="ignore")
 fig.add_scatter(x=bp["vol"], y=bp["expected_return"], mode="markers+text", name="Asset blocks",
                 text=[bn[b] for b in bp.index],
@@ -78,25 +83,26 @@ fig.add_annotation(x=sp.loc["Volatility", "SAA"], y=sp.loc["Expected return", "S
 fig.add_annotation(x=sp.loc["Volatility", "Reference"], y=sp.loc["Expected return", "Reference"],
                    text=f"Reference ({d['label']})", showarrow=True, arrowhead=0, ax=50, ay=35,
                    font=dict(color=pal()["text"], size=12), arrowcolor=pal()["muted"])
+v = sp.loc["Volatility", "SAA"]
+ex = fr[fr["frontier"] == "Expanded universe"]
+top = ex.iloc[(ex["vol"] - v).abs().argmin()].fillna(0.0)      # frontier portfolio at the SAA's risk level
+fig.add_annotation(x=top["vol"], y=top["expected_return"],
+                   text=f"{top['credit']:.0%} credit, {top['govt_bonds']:.0%} bonds, {top['gold']:.0%} gold",
+                   showarrow=True, arrowhead=0, ax=-30, ay=-75,
+                   font=dict(color=pal()["muted"], size=11), arrowcolor=pal()["muted"])
 style(fig, height=480)
 fig.update_xaxes(title="Volatility (annual)", ticksuffix="%", range=[0, 18.5])
 fig.update_yaxes(title="Expected return (annual)", ticksuffix="%")
 st.plotly_chart(fig, width="stretch")
 
-v = sp.loc["Volatility", "SAA"]
-interp = {n: float(np.interp(v, fr[fr["frontier"] == n]["vol"], fr[fr["frontier"] == n]["expected_return"]))
-          for n in FRONTIERS}
-gain = (interp["Expanded universe"] - interp["Equities + government bonds"]) * 100
-gap = (interp["Expanded universe"] - sp.loc["Expected return", "SAA"]) * 100
+gap = (float(np.interp(v, ex["vol"], ex["expected_return"])) - sp.loc["Expected return", "SAA"]) * 100
 lo = fr.groupby("frontier")["vol"].min()
 st.caption(
-    f"Best achievable expected return at each risk level (long-only, block level, blended CMAs). "
-    f"At the SAA's risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
-    f"**{gain:.0f} bp**; the SAA sits **{gap:.0f} bp** below it, the cost of its guardrails (2% tracking-error and "
-    f"equity-beta limits vs the reference, diversifiers sized by risk budget rather than return). The expanded universe also reaches "
-    f"lower risk: minimum volatility {lo['Expanded universe']:.1f}% vs {lo['Equities + government bonds']:.1f}%. "
-    f"Cash is capped at 5% in the expanded frontier, as in the SAA, so the gain reflects diversification rather "
-    f"than holding risk-free cash.")
+    f"Best return for each level of risk if the forecasts were exactly right (long-only, cash ≤ 5%). At the SAA's "
+    f"risk, the expanded universe needs {top['credit']:.0%} credit and {top['govt_bonds']:.0%} government bonds. "
+    f"The SAA sits **{gap:.0f} bp** below it by design: its guardrails trade a little return for smaller crisis "
+    f"losses. Hover over a line to see its mix. Adding asset classes also lowers minimum risk "
+    f"({lo['Expanded universe']:.1f}% vs {lo['Equities + government bonds']:.1f}% volatility).")
 
 st.divider()
 left, right = st.columns(2, gap="large")
