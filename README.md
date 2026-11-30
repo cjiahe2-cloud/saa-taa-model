@@ -77,7 +77,7 @@ Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-st
 ## Scope: why no private markets?
 
 Large funds diversify mainly through private markets (private equity, real estate, infrastructure). They are
-excluded here for simplicity and data reasons, so gold and commodities stand in as the diversifiers.
+excluded here for the two reasons below, so gold and commodities stand in as the diversifiers.
 
 - **No reliable free data.** Private-market returns are appraisal-based and smoothed, so their volatility and
   correlations look artificially low, and an optimiser would over-allocate to them.
