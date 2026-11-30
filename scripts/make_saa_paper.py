@@ -20,11 +20,11 @@ def read(name: str, **kw) -> pd.DataFrame:
     return pd.read_csv(SAA / name, **kw)
 
 
-def table(df: pd.DataFrame, index: bool = True) -> str:
-    """Markdown table from a DataFrame of already-formatted strings."""
+def table(df: pd.DataFrame, index: bool = True, left: tuple = ()) -> str:
+    """Markdown table from a DataFrame of already-formatted strings; first column and `left` columns left-aligned."""
     d = df.reset_index() if index else df
     head = "| " + " | ".join(str(c) for c in d.columns) + " |"
-    sep = "|" + "|".join("---" if i == 0 else "---:" for i in range(len(d.columns))) + "|"
+    sep = "|" + "|".join("---" if i == 0 or c in left else "---:" for i, c in enumerate(d.columns)) + "|"
     rows = ["| " + " | ".join(str(v) for v in r) + " |" for r in d.itertuples(index=False)]
     return "\n".join([head, sep, *rows])
 
@@ -37,14 +37,14 @@ def pp(x, d=1):
     return "–" if pd.isna(x) else f"{x:+.{d}f}pp"
 
 
-def walk_verify(d, path=""):
-    """Manual inputs flagged `verify: true` in the config: (path, value, source)."""
+def walk_verify(d, path="", flag="verify"):
+    """Manual inputs flagged `<flag>: true` in the config (verify or judgement): (path, value, source)."""
     out = []
     if isinstance(d, dict):
-        if d.get("verify") is True and "value" in d:
+        if d.get(flag) is True and "value" in d:
             out.append((path, d["value"], d.get("source", "")))
         for k, v in d.items():
-            out += walk_verify(v, f"{path}.{k}" if path else k)
+            out += walk_verify(v, f"{path}.{k}" if path else k, flag)
     return out
 
 
@@ -467,11 +467,25 @@ def main() -> None:
     if small:
         add(f"Inputs that move no block by more than 2pp: {', '.join(small)}.")
         add("")
-    add("**Manual inputs to verify** (approximate public figures, flagged in `config/saa.yaml`):")
-    add("")
-    for path, value, source in walk_verify(cfg):
-        add(f"- `{path}` = {value}: {source}")
-    add("")
+    judg = walk_verify(cfg, flag="judgement")
+    if judg:
+        eq = tor[tor["input"].isin(["Equity real growth (all regions)", "US net buybacks"])]
+        add(f"**Judgement inputs** ({len(judg)} values; long-run views, not checkable facts). Tested above: moving "
+            f"equity real growth by ±0.5pp, or US buybacks to 0% or 2%, changes no block weight by more than "
+            f"{eq['max_change_pp'].max():.1f}pp.")
+        add("")
+        add(table(pd.DataFrame({"Value (% a year)": [f"{v:+.1f}" for _, v, _ in judg],
+                                "Basis": [s for _, _, s in judg]},
+                               index=[p.split("equity.", 1)[-1] for p, _, _ in judg]).rename_axis("Input"),
+                    left=("Basis",)))
+        add("")
+    ver = walk_verify(cfg)
+    if ver:
+        add("**Manual inputs still to verify** (approximate figures, flagged in `config/saa.yaml`):")
+        add("")
+        for path, value, source in ver:
+            add(f"- `{path}` = {value}: {source}")
+        add("")
     lp = meta["long_proxy_months"]
     add("**Limitations.**")
     add("")

@@ -11,15 +11,15 @@ The committee is asked to approve the strategic asset allocation (SAA) below as 
 | Block | Reference | Proposed SAA | Change |
 |---|---:|---:|---:|
 | Equities | 65.0% | 53.1% | -11.9pp |
-| Government Bonds | 35.0% | 19.5% | -15.5pp |
-| Credit | 0.0% | 13.7% | +13.7pp |
+| Government Bonds | 35.0% | 19.3% | -15.7pp |
+| Credit | 0.0% | 13.9% | +13.9pp |
 | Gold | 0.0% | 10.0% | +10.0pp |
 | Commodities | 0.0% | 3.7% | +3.7pp |
 
 | Ex-ante (CMAs) | Reference | Proposed SAA |
 |---|---:|---:|
-| Expected return (10y, nominal, arithmetic) | 6.52% | 6.45% |
-| Expected real return (10y, compound) | 3.66% | 3.63% |
+| Expected return (10y, nominal, arithmetic) | 6.51% | 6.45% |
+| Expected real return (10y, compound) | 3.65% | 3.63% |
 | Volatility | 10.2% | 9.8% |
 | Sharpe ratio | 0.24 | 0.25 |
 | Equity beta | 0.68 | 0.63 |
@@ -27,9 +27,9 @@ The committee is asked to approve the strategic asset allocation (SAA) below as 
 
 **Key points**
 
-- **Slightly safer than the reference, by choice.** The valuation-based return assumptions give equities a lower premium than the market-implied (equilibrium) view, so at the reference's own risk appetite the optimiser holds less equity risk: volatility 9.8% vs 10.2%, for 7bp less expected return.
+- **Slightly safer than the reference, by choice.** The valuation-based return assumptions give equities a lower premium than the market-implied (equilibrium) view, so at the reference's own risk appetite the optimiser holds less equity risk: volatility 9.8% vs 10.2%, for 6bp less expected return.
 - **Better protected in crises.** The SAA loses less than the reference in 8 of 8 stress scenarios (2008: -32% vs -37%).
-- **Over 20 years, a better bad case for a small cost in the typical case.** Median real return 3.91% vs 3.95% a year; 1-in-20 bad case -1.04% vs -1.30%; chance of a real loss 9.4% vs 10.6%.
+- **Over 20 years, a better bad case for a small cost in the typical case.** Median real return 3.91% vs 3.95% a year; 1-in-20 bad case -1.05% vs -1.30%; chance of a real loss 9.4% vs 10.6%.
 - **The weights are a range, not a point.** Portfolios almost as good as the optimum hold quite different credit and bond weights (Section 4); the recommendation is the centre of a defensible range.
 
 ## 2. Objective and risk appetite
@@ -63,11 +63,11 @@ Ten-year expected returns are built for each asset class from observable inputs,
 | US Treasuries 1-3Y | SHY | 4.13% | 4.48% | 4.31% | 1.97% | 1.5% |
 | US Treasuries 7-10Y | IEF | 4.65% | 4.84% | 4.86% | 2.52% | 6.7% |
 | US Treasuries 20Y+ | TLT | 5.23% | 5.64% | 5.92% | 3.58% | 13.8% |
-| Global Agg ex-US (Hedged) | BNDX | 4.80% | 4.81% | 4.85% | 2.51% | 4.3% |
-| US TIPS | TIP | 5.03% | 4.75% | 4.96% | 2.62% | 5.5% |
-| USD IG Credit | LQD | 5.84% | 5.55% | 5.87% | 3.53% | 8.2% |
-| USD High Yield | HYG | 6.17% | 6.02% | 6.29% | 3.95% | 8.8% |
-| EM Debt (USD) | EMB | 6.56% | 5.56% | 6.34% | 4.00% | 10.6% |
+| Global Agg ex-US (Hedged) | BNDX | 4.80% | 4.72% | 4.81% | 2.47% | 4.3% |
+| US TIPS | TIP | 5.03% | 4.71% | 4.94% | 2.60% | 5.5% |
+| USD IG Credit | LQD | 5.84% | 5.53% | 5.85% | 3.51% | 8.2% |
+| USD High Yield | HYG | 6.17% | 6.00% | 6.28% | 3.94% | 8.8% |
+| EM Debt (USD) | EMB | 6.56% | 5.52% | 6.32% | 3.98% | 10.6% |
 | Gold | GLD | 5.29% | 2.34% | 5.29% | 2.95% | 16.5% |
 | Broad Commodities | DBC | 5.84% | 4.03% | 5.84% | 3.50% | 18.0% |
 | US REITs | VNQ | 8.68% | 6.44% | 8.56% | 6.22% | 20.0% |
@@ -79,10 +79,10 @@ Conditional returns for gold and commodities are shown for reference only; their
 
 | Weight on equilibrium | SAA expected return | Equities | Government bonds | Credit |
 |---|---:|---:|---:|---:|
-| 0% | 5.97% | 53.3% | 22.0% | 11.1% |
-| 25% | 6.21% | 53.2% | 21.1% | 12.0% |
-| 50% | 6.45% | 53.1% | 19.5% | 13.7% |
-| 75% | 6.72% | 53.2% | 16.1% | 16.9% |
+| 0% | 5.96% | 53.2% | 21.8% | 11.3% |
+| 25% | 6.20% | 53.2% | 20.9% | 12.3% |
+| 50% | 6.45% | 53.1% | 19.3% | 13.9% |
+| 75% | 6.72% | 53.2% | 16.0% | 17.1% |
 | 100% | 7.03% | 54.2% | 12.0% | 20.0% |
 
 ## 4. Portfolio construction
@@ -96,7 +96,7 @@ Conditional returns for gold and commodities are shown for reference only; their
 | Asset | Block | Reference | SAA |
 |---|---:|---:|---:|
 | Broad Commodities (DBC) | Commodities | 0.0% | 3.7% |
-| USD IG Credit (LQD) | Credit | 0.0% | 9.6% |
+| USD IG Credit (LQD) | Credit | 0.0% | 9.7% |
 | EM Debt (USD) (EMB) | Credit | 0.0% | 2.1% |
 | USD High Yield (HYG) | Credit | 0.0% | 2.1% |
 | US Equities (SPY) | Equities | 40.3% | 32.9% |
@@ -105,7 +105,7 @@ Conditional returns for gold and commodities are shown for reference only; their
 | Japan Equities (EWJ) | Equities | 3.9% | 3.2% |
 | US REITs (VNQ) | Equities | 1.9% | 1.6% |
 | Gold (GLD) | Gold | 0.0% | 10.0% |
-| Global Agg ex-US (Hedged) (BNDX) | Government Bonds | 14.0% | 7.8% |
+| Global Agg ex-US (Hedged) (BNDX) | Government Bonds | 14.0% | 7.7% |
 | US Treasuries 7-10Y (IEF) | Government Bonds | 7.0% | 3.9% |
 | US Treasuries 1-3Y (SHY) | Government Bonds | 7.0% | 3.9% |
 | US TIPS (TIP) | Government Bonds | 3.5% | 1.9% |
@@ -119,11 +119,11 @@ Conditional returns for gold and commodities are shown for reference only; their
 |---|---:|---:|---:|---:|
 | Utility + risk anchor (adopted) | 6.45% | 9.8% | 53 / 19 / 14 | 10pp |
 | Max return + risk anchor | 6.55% | 10.2% | 54 / 12 / 20 | 0pp |
-| Max return + ±15pp bands (earlier version) | 6.52% | 10.2% | 58 / 20 / 8 | 0pp |
+| Max return + ±15pp bands (earlier version) | 6.51% | 10.2% | 58 / 20 / 8 | 0pp |
 
-**Against a simple rule.** Adding the same gold and commodities and re-risking to the reference's volatility (equities 61%, government bonds 25%) gives 6.50% expected return at 10.2% volatility, vs the SAA's 6.45% at 9.8%. The optimiser's main contribution is lower risk and the credit allocation, not extra expected return.
+**Against a simple rule.** Adding the same gold and commodities and re-risking to the reference's volatility (equities 61%, government bonds 25%) gives 6.49% expected return at 10.2% volatility, vs the SAA's 6.45% at 9.8%. The optimiser's main contribution is lower risk and the credit allocation, not extra expected return.
 
-**Weight uncertainty.** Two views of how precise the weights are: portfolios within 5bp of the optimum's utility, and Michaud resampling (99 of 100 simulated 20-year histories converged):
+**Weight uncertainty.** Two views of how precise the weights are: portfolios within 5bp of the optimum's utility, and Michaud resampling (100 of 100 simulated 20-year histories converged):
 
 | Block | SAA | Near-optimal range (within 5bp) | Resampled 5th–95th pct |
 |---|---:|---:|---:|
@@ -144,16 +144,16 @@ Conditional returns for gold and commodities are shown for reference only; their
 | 1.5% | 1.50% | 6.47% | 9.9% | 57 / 24 / 9 / 7 |
 | 2.0% | 2.00% | 6.45% | 9.8% | 53 / 19 / 14 / 10 |
 | 2.5% | 2.50% | 6.31% | 9.0% | 45 / 22 / 20 / 9 |
-| 3.0% | 2.98% | 6.18% | 8.4% | 40 / 28 / 20 / 8 |
-| 4.0% | 2.98% | 6.18% | 8.4% | 40 / 28 / 20 / 8 |
+| 3.0% | 2.98% | 6.17% | 8.4% | 40 / 28 / 20 / 8 |
+| 4.0% | 2.98% | 6.17% | 8.4% | 40 / 28 / 20 / 8 |
 
 **Other references.** The same process anchored to other equity/bond mixes:
 
 | Reference | Reference volatility | SAA volatility | SAA expected return | SAA equities / bonds / credit / gold / commodities |
 |---|---:|---:|---:|---:|
 | 65/35 (policy) | 10.2% | 9.8% | 6.45% | 53 / 19 / 14 / 10 / 4 |
-| 50/50 | 8.3% | 7.6% | 6.00% | 34 / 37 / 18 / 7 / 3 |
-| 80/20 | 12.2% | 11.6% | 6.82% | 67 / 5 / 15 / 9 / 4 |
+| 50/50 | 8.3% | 7.6% | 5.99% | 34 / 37 / 19 / 7 / 3 |
+| 80/20 | 12.2% | 11.6% | 6.81% | 67 / 5 / 15 / 9 / 4 |
 
 ## 5. Risk assessment
 
@@ -191,16 +191,16 @@ The SAA does worse than the simple rule in: 2022 inflation shock (stocks and bon
 
 | Outcome | Reference | SAA | Simple rule |
 |---|---:|---:|---:|
-| Median real return a year, 10y | 3.82% | 3.79% | 3.81% |
+| Median real return a year, 10y | 3.81% | 3.79% | 3.81% |
 | Median real return a year, 20y | 3.95% | 3.91% | 3.92% |
-| 1-in-20 bad case a year, 20y | -1.30% | -1.04% | -1.19% |
+| 1-in-20 bad case a year, 20y | -1.30% | -1.05% | -1.19% |
 | 1-in-20 good case a year, 20y | 9.32% | 8.89% | 9.12% |
 | Chance of a real loss over 20y | 10.6% | 9.4% | 10.2% |
 | Typical worst real drawdown | -34.4% | -30.7% | -33.1% |
 | 1-in-20 worst real drawdown | -54.8% | -50.3% | -52.6% |
-| Chance of beating the reference over 20y | – | 46.7% | 48.1% |
+| Chance of beating the reference over 20y | – | 46.9% | 48.2% |
 
-Checks on the simulation (SAA): Bootstrap (adopted): median 3.91%, bad case -1.04%, typical worst drawdown -31%; Bootstrap, no mean uncertainty: median 3.98%, bad case 0.50%, typical worst drawdown -32%; Parametric (normal, i.i.d.): median 3.92%, bad case -1.35%, typical worst drawdown -25%. A normal model understates drawdowns; ignoring uncertainty in the assumptions understates the bad case.
+Checks on the simulation (SAA): Bootstrap (adopted): median 3.91%, bad case -1.05%, typical worst drawdown -31%; Bootstrap, no mean uncertainty: median 3.98%, bad case 0.49%, typical worst drawdown -32%; Parametric (normal, i.i.d.): median 3.92%, bad case -1.36%, typical worst drawdown -25%. A normal model understates drawdowns; ignoring uncertainty in the assumptions understates the bad case.
 
 ## 6. Risk budget: reference → SAA
 
@@ -208,18 +208,18 @@ The SAA is the reference plus a set of active decisions (SAA − reference). Con
 
 | Layer | Expected return | Contribution to volatility | Stand-alone risk | Equity beta | TE budget used |
 |---|---:|---:|---:|---:|---:|
-| Reference | 6.52% | 9.99pp | 10.19% | 0.68 | – |
-| SAA decisions | -0.07% | -0.22pp | 2.00% | -0.04 | 100% |
+| Reference | 6.51% | 9.99pp | 10.19% | 0.68 | – |
+| SAA decisions | -0.06% | -0.21pp | 2.00% | -0.04 | 100% |
 
 Tracking error of 2.00% by block:
 
 | Block | Active weight | Contribution to tracking error |
 |---|---:|---:|
 | Gold | +10.0pp | +1.27pp |
-| Equities | -11.9pp | +0.58pp |
-| Commodities | +3.7pp | +0.17pp |
-| Credit | +13.7pp | +0.02pp |
-| Government Bonds | -15.5pp | -0.04pp |
+| Equities | -11.9pp | +0.57pp |
+| Commodities | +3.7pp | +0.18pp |
+| Credit | +13.9pp | +0.03pp |
+| Government Bonds | -15.7pp | -0.04pp |
 
 Gold is the largest single source of active risk: it is the main bet against the reference, and the one the committee should be most comfortable defending.
 
@@ -237,8 +237,8 @@ Gold is the largest single source of active risk: it is the main bet against the
 | Block | SAA weight | Range | Rule |
 |---|---:|---:|---:|
 | Equities | 53.1% | 50.1–56.1% | ±3pp |
-| Government Bonds | 19.5% | 17.5–21.5% | ±2pp |
-| Credit | 13.7% | 11.7–15.7% | ±2pp |
+| Government Bonds | 19.3% | 17.3–21.3% | ±2pp |
+| Credit | 13.9% | 11.9–15.9% | ±2pp |
 | Gold | 10.0% | 8.0–12.0% | ±2pp |
 | Commodities | 3.7% | 2.8–4.7% | ±25% of weight |
 | Cash | 0.0% | 0.0–1.0% | zero SAA weight |
@@ -249,9 +249,9 @@ Gold is the largest single source of active risk: it is the main bet against the
 
 | Trigger | Current value | Triggered |
 |---|---:|---:|
-| Any block weight moves > 5pp vs the previous run | 0.0pp (equities) | No |
+| Any block weight moves > 5pp vs the previous run | 0.6pp (credit) | No |
 | Tracking error vs reference above budget | 2.00% vs 2.0% | No |
-| Equity beta above the reference's | 0.633 vs 0.677 | No |
+| Equity beta above the reference's | 0.634 vs 0.677 | No |
 
 **CMA refresh procedure.** (1) Create a new dated input snapshot (`scripts/snapshot_inputs.py`); (2) rerun the SAA (`scripts/run_saa.py`), which reads only that snapshot, so results are reproducible; (3) review the triggers and the decision log; (4) regenerate this paper (`scripts/make_saa_paper.py`).
 
@@ -264,36 +264,35 @@ Gold is the largest single source of active risk: it is the main bet against the
 | Input | Setting | Largest weight change | SAA expected return |
 |---|---:|---:|---:|
 | Tracking-error budget | 2.5% | 8.0pp (Equities) | -14bp |
-| Covariance | Stock-bond correlation +0.3 | 6.8pp (Credit) | +6bp |
-| Credit losses | x1.5 | 6.8pp (Credit) | -7bp |
-| Covariance | Stock-bond correlation -0.3 | 6.3pp (Credit) | -7bp |
+| Covariance | Stock-bond correlation +0.3 | 6.9pp (Credit) | +6bp |
+| Credit losses | x1.5 | 6.7pp (Credit) | -7bp |
 | Market Sharpe ratio | 0.20 | 6.2pp (Government Bonds) | -45bp |
-| Tracking-error budget | 1.5% | 5.1pp (Credit) | +2bp |
-| Covariance | 10y window only | 5.1pp (Credit) | -6bp |
-| Market Sharpe ratio | 0.40 | 4.2pp (Credit) | +46bp |
+| Covariance | Stock-bond correlation -0.3 | 6.1pp (Credit) | -7bp |
+| Tracking-error budget | 1.5% | 5.2pp (Credit) | +2bp |
+| Covariance | 10y window only | 5.2pp (Credit) | -6bp |
+| Market Sharpe ratio | 0.40 | 4.3pp (Credit) | +46bp |
 | Credit losses | x0.5 | 3.5pp (Government Bonds) | +7bp |
-| Blend weight on equilibrium | 75% | 3.4pp (Government Bonds) | +27bp |
-| Covariance | 20y window only | 3.1pp (Credit) | +6bp |
+| Blend weight on equilibrium | 75% | 3.3pp (Government Bonds) | +28bp |
+| Covariance | 20y window only | 3.2pp (Credit) | +6bp |
 
 Inputs that move no block by more than 2pp: Cash rate rule, Equity real growth (all regions), US net buybacks, US valuation change (CAPE).
 
-**Manual inputs to verify** (approximate public figures, flagged in `config/saa.yaml`):
+**Judgement inputs** (8 values; long-run views, not checkable facts). Tested above: moving equity real growth by ±0.5pp, or US buybacks to 0% or 2%, changes no block weight by more than 0.2pp.
 
-- `cma.conditional.bond_maturity_years.tips` = 7.0: Approx. effective duration of US TIPS ETFs (verify)
-- `cma.conditional.bond_maturity_years.glb_agg` = 8.0: Approx. effective duration of BNDX (verify)
-- `cma.conditional.credit_duration_years.ig` = 8.0: Approx. effective duration of LQD (verify)
-- `cma.conditional.credit_duration_years.hy` = 3.5: Approx. effective duration of HYG (verify)
-- `cma.conditional.credit_duration_years.emd` = 7.0: Approx. effective duration of EMB (verify)
-- `cma.conditional.equity.net_buyback.us_eq` = 1.0: S&P 500 buybacks net of issuance, approx. (S&P DJI buyback reports; verify)
-- `cma.conditional.equity.net_buyback.eu_eq` = 0.0: Europe: buybacks roughly offset by issuance (approx.; verify)
-- `cma.conditional.equity.net_buyback.jp_eq` = 0.5: Japan: rising buybacks since governance reforms (approx.; verify)
-- `cma.conditional.equity.net_buyback.em_eq` = -1.0: EM: net share issuance dilutes holders (approx.; verify)
-- `cma.conditional.equity.real_growth.us_eq` = 1.5: Long-run real EPS growth, US (approx. historical; verify)
-- `cma.conditional.equity.real_growth.eu_eq` = 1.0: Long-run real EPS growth, Europe (approx.; verify)
-- `cma.conditional.equity.real_growth.jp_eq` = 0.5: Long-run real EPS growth, Japan; weak demographics (approx.; verify)
-- `cma.conditional.equity.real_growth.em_eq` = 2.0: Long-run real EPS growth, EM before dilution (approx.; verify)
+| Input | Value (% a year) | Basis |
+|---|---:|---|
+| net_buyback.us_eq | +1.0 | S&P 500 buybacks net of issuance, approx. (S&P DJI buyback reports) |
+| net_buyback.eu_eq | +0.0 | Europe: buybacks roughly offset by issuance (approx.) |
+| net_buyback.jp_eq | +0.5 | Japan: rising buybacks since governance reforms (approx.) |
+| net_buyback.em_eq | -1.0 | EM: net share issuance dilutes holders (approx.) |
+| real_growth.us_eq | +1.5 | Long-run real EPS growth, US (approx. historical) |
+| real_growth.eu_eq | +1.0 | Long-run real EPS growth, Europe (approx.) |
+| real_growth.jp_eq | +0.5 | Long-run real EPS growth, Japan; weak demographics (approx.) |
+| real_growth.em_eq | +2.0 | Long-run real EPS growth, EM before dilution (approx.) |
+
+**Manual inputs still to verify** (approximate figures, flagged in `config/saa.yaml`):
+
 - `cma.conditional.manual.glb_agg_hedged_yield` = 4.5: Estimate: ex-US aggregate yield + USD hedge carry (cross-check only since Stage B1)
-- `cma.conditional.manual.reits_dividend_yield` = 3.6: Yahoo VNQ yield (Nov 2026)
 
 **Limitations.**
 
@@ -308,4 +307,4 @@ Inputs that move no block by more than 2pp: Cash rate rule, Equity real growth (
 
 ## Appendix: reproducibility
 
-Inputs: snapshot `2026-10-31_4` (market data to 2026-10-31); outputs generated 2026-11-30 09:17. Every decision and parameter is recorded with its rationale in `docs/decisions.md`. Commands: `python scripts/run_saa.py`, then `python scripts/make_saa_paper.py`.
+Inputs: snapshot `2026-10-31_4` (market data to 2026-10-31); outputs generated 2026-11-30 13:58. Every decision and parameter is recorded with its rationale in `docs/decisions.md`. Commands: `python scripts/run_saa.py`, then `python scripts/make_saa_paper.py`.

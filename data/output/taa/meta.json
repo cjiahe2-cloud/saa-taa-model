@@ -9,7 +9,7 @@
   },
   "te_budget": 0.02,
   "live_te": {
-    "main": 0.011789823326313063
+    "main": 0.011779443662879193
   },
   "overlay": {},
   "carry_notes": {
@@ -25,5 +25,5 @@
     "fin_conditions": "Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)",
     "risk_sentiment": "Risk sentiment (VIX, 3m change; up = more fear)"
   },
-  "generated": "2026-11-30 08:57"
+  "generated": "2026-11-30 14:01"
 }

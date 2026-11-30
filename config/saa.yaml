@@ -1,5 +1,5 @@
 # Phase 1 — Strategic Asset Allocation settings (see SPEC.md, "Phase 1").
-# Every manual number carries a source. Values marked `verify: true` are estimates to check before relying on them.
+# Every manual number carries a source. `verify: true` = estimate to check against a published figure; `judgement: true` = a long-run view (tested in the tornado).
 
 as_of_note: "Market-cap splits are approximate public figures rounded for readability (late 2026)."
 
@@ -140,8 +140,8 @@ cma:
       ust_short: 2
       ust_int: 8.5
       ust_long: 25
-      tips: {value: 7.0, source: "Approx. effective duration of US TIPS ETFs (verify)", verify: true}
-      glb_agg: {value: 8.0, source: "Approx. effective duration of BNDX (verify)", verify: true}
+      tips: {value: 6.3, source: "iShares TIP effective duration 6.26y (ishares.com, 25 Nov 2026)", verify: false}
+      glb_agg: {value: 6.5, source: "Vanguard BNDX average duration 6.5y (vanguard.com, 31 Oct 2026)", verify: false}
     long_cap_pp: 1.0
     cash_rate_manual: 3.50
     fred:
@@ -172,9 +172,9 @@ cma:
     #   - expected losses, i.e. the government-bond return at the same duration plus the spread (decisions.md).
     #   "Effective yield - losses" is shown as a cross-check.
     credit_duration_years:
-      ig:  {value: 8.0, source: "Approx. effective duration of LQD (verify)", verify: true}
-      hy:  {value: 3.5, source: "Approx. effective duration of HYG (verify)", verify: true}
-      emd: {value: 7.0, source: "Approx. effective duration of EMB (verify)", verify: true}
+      ig:  {value: 7.6, source: "iShares LQD effective duration 7.60y (ishares.com, 25 Nov 2026)", verify: false}
+      hy:  {value: 3.2, source: "iShares HYG effective duration 3.15y (ishares.com, 25 Nov 2026)", verify: false}
+      emd: {value: 6.3, source: "iShares EMB effective duration 6.28y (ishares.com, 25 Nov 2026)", verify: false}
     credit_losses:                   # expected annual default/downgrade losses (long-run assumptions)
       ig: 0.20
       hy: 2.00
@@ -187,22 +187,22 @@ cma:
     equity:
       dividend_years: 3              # average distributions over this many years / current price (smooths specials)
       net_buyback:                   # % per year: buybacks minus new share issuance (judgement; decisions.md)
-        us_eq: {value: 1.0,  source: "S&P 500 buybacks net of issuance, approx. (S&P DJI buyback reports; verify)", verify: true}
-        eu_eq: {value: 0.0,  source: "Europe: buybacks roughly offset by issuance (approx.; verify)", verify: true}
-        jp_eq: {value: 0.5,  source: "Japan: rising buybacks since governance reforms (approx.; verify)", verify: true}
-        em_eq: {value: -1.0, source: "EM: net share issuance dilutes holders (approx.; verify)", verify: true}
+        us_eq: {value: 1.0,  source: "S&P 500 buybacks net of issuance, approx. (S&P DJI buyback reports)", judgement: true}
+        eu_eq: {value: 0.0,  source: "Europe: buybacks roughly offset by issuance (approx.)", judgement: true}
+        jp_eq: {value: 0.5,  source: "Japan: rising buybacks since governance reforms (approx.)", judgement: true}
+        em_eq: {value: -1.0, source: "EM: net share issuance dilutes holders (approx.)", judgement: true}
       real_growth:                   # % per year: long-run real growth of earnings/dividends per share (judgement)
-        us_eq: {value: 1.5, source: "Long-run real EPS growth, US (approx. historical; verify)", verify: true}
-        eu_eq: {value: 1.0, source: "Long-run real EPS growth, Europe (approx.; verify)", verify: true}
-        jp_eq: {value: 0.5, source: "Long-run real EPS growth, Japan; weak demographics (approx.; verify)", verify: true}
-        em_eq: {value: 2.0, source: "Long-run real EPS growth, EM before dilution (approx.; verify)", verify: true}
+        us_eq: {value: 1.5, source: "Long-run real EPS growth, US (approx. historical)", judgement: true}
+        eu_eq: {value: 1.0, source: "Long-run real EPS growth, Europe (approx.)", judgement: true}
+        jp_eq: {value: 0.5, source: "Long-run real EPS growth, Japan; weak demographics (approx.)", judgement: true}
+        em_eq: {value: 2.0, source: "Long-run real EPS growth, EM before dilution (approx.)", judgement: true}
       valuation:                     # US only: partial CAPE reversion (Shiller data); other regions zero
         us_eq: {anchor: median, anchor_years: 30, reversion: 0.5, horizon_years: 10, cap_pp: 1.0}
     expected_inflation_crosscheck: EXPINF10YR   # Cleveland Fed 10Y expected inflation (not in the common as-of set)
     # Manual inputs. Yahoo trailing P/E is used for equities when available; anything listed here overrides it.
     manual:
       glb_agg_hedged_yield: {value: 4.50, source: "Estimate: ex-US aggregate yield + USD hedge carry (cross-check only since Stage B1)", verify: true}
-      reits_dividend_yield: {value: 3.6, source: "Yahoo VNQ yield (Nov 2026)", verify: true}
+      reits_dividend_yield: {value: 3.6, source: "VNQ trailing 12m yield 3.54% (stockanalysis.com, 27 Nov 2026); kept at 3.6", verify: false}
       equity_pe_override: {}         # e.g. {us_eq: 22.0}; empty = use Yahoo trailing P/E
 
 # ---------------------------------------------------------------------------------------------
