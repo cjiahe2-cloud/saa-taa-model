@@ -103,7 +103,7 @@ tbl = pd.DataFrame({
 }).set_index("Cash rate method")
 st.dataframe(tbl, width="stretch")
 st.caption(
-    f"{d['label']} portfolio. The cash rate shifts every expected return up or down by the same amount, but it also "
+    f"SAA for the {d['label']} reference. The cash rate shifts every expected return up or down by the same amount, but it also "
     "sets how attractive bonds look versus cash. A higher assumed cash rate (e.g. the 2-year yield, which covers only "
     "2 years and includes a term premium) makes bonds look unattractive, so the SAA cuts bonds and holds cash. "
     "The default (first row) is the market-implied 10-year average.")

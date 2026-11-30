@@ -30,7 +30,7 @@ c[2].metric("Information ratio", f"{bt['Information ratio (net)']:.2f}", delta=f
 c[3].metric("Hit rate", f"{bt['Hit rate']:.0%}", delta="months beating the SAA", delta_color="off", delta_arrow="off")
 c[4].metric("Turnover (one-way, annual)", f"{bt['Turnover (one-way, annual)']:.0%}",
             delta=f"max drawdown {bt['Max active drawdown']:.1%}", delta_color="off", delta_arrow="off")
-st.caption(f"{d['label']} portfolio, {bt['Start']} to {bt['End']} ({int(bt['Months'])} months). The SAA is held at "
+st.caption(f"SAA for the {d['label']} reference, {bt['Start']} to {bt['End']} ({int(bt['Months'])} months). The SAA is held at "
            "today's weights, so the test measures the tilts only. Costs: "
            f"{cfg['backtest']['cost_bps']}bp per unit of one-way turnover.")
 
