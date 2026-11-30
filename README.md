@@ -20,8 +20,8 @@ An institutional-style portfolio optimiser, built in Python (NumPy, SciPy, panda
   reference portfolio, solved under tracking-error, equity-beta, volatility and policy limits
   ([`hierarchical.py`](src/saataa/saa/hierarchical.py)).
 - **Two-stage hierarchical construction.** Market-cap weights inside each block of similar assets; the optimiser
-  only chooses between blocks. Gold and commodities are sized by risk budget (Euler risk contributions), and the
-  two stages iterate to convergence.
+  only chooses between blocks. Gold and commodities are sized by risk (Euler risk-contribution budgets, weight caps and the
+  tracking-error budget), and the two stages iterate to convergence.
 - **Inputs built, not assumed.** Reverse-optimised equilibrium returns blended with building-block forecasts
   (yields, term premia, credit spreads, CAPE); covariance from 10- and 20-year windows with Ledoit-Wolf shrinkage
   ([`cma.py`](src/saataa/saa/cma.py)).
@@ -40,7 +40,7 @@ Also: a tactical layer (IC-weighted signals, risk-budgeted tilts, walk-forward b
 | Phase | Scope | Status |
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → two-stage hierarchical optimisation | ✅ done |
-| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | ✅ done |
+| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | in progress (signals and backtest built) |
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
@@ -53,8 +53,9 @@ Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-st
 ## How the SAA is built
 
 1. **Reference portfolio.** One policy portfolio for a sovereign-style fund (USD base, 20-year real-return
-   objective): **65% global equities / 35% government bonds**, the mix GIC has publicly disclosed for its Reference
-   Portfolio (this model does not replicate any real fund). Its volatility and equity beta are the risk anchor;
+   objective): **65% global equities / 35% government bonds**, following the 65/35 mix GIC has publicly disclosed for its
+   Reference Portfolio (GIC's bond leg is global bonds; here it is implemented as government bonds; this model
+   does not replicate any real fund). Its volatility and equity beta are the risk anchor;
    50/50 and 80/20 references are run as a sensitivity.
 2. **Expanded universe in building blocks.** Assets that move together form one block:
    *equities* (US, Europe, Japan, EM, US REITs), *government bonds* (US Treasuries 1-3Y/7-10Y/20Y+,
@@ -69,8 +70,9 @@ Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-st
    - Risk is an average of 10- and 20-year monthly estimates, with correlation shrinkage.
 4. **Two-stage hierarchical optimisation.**
    - *Stage 1:* market-cap splits inside each block, adjustable for liquidity, views or client preferences.
-   - *Stage 2:* gold and commodities are *diversifying alternatives*, sized by **the largest weight that keeps
-     them within a risk budget** (10% of portfolio risk). No return forecast is needed. The core blocks are set by
+   - *Stage 2:* gold and commodities are *diversifying alternatives*, sized by risk, not return forecasts: each
+     has a **risk budget** (together 10% of portfolio risk) and a weight cap. Commodities stop at their risk
+     budget; gold stops just under its 10% cap, where the 2% tracking-error budget binds. The core blocks are set by
      **mean-variance utility** at the reference's own implied risk aversion, within a risk anchor: volatility ≤
      reference, tracking error vs the reference ≤ 2%, equity beta ≤ reference.
 5. **Factor risk check (diagnostic only).** The result is decomposed into four macro factors (growth, duration,
@@ -86,14 +88,14 @@ excluded here for the two reasons below, so gold and commodities stand in as the
 - **They need a different framework:** illiquidity, commitment pacing and a liquidity budget.
 
 **How I would add them:** de-smooth the returns, then treat each private asset as its public equivalent plus an
-illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as GIC and
-CPP Investments fund private investments from the reference.
+illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as CPP
+Investments fund private investments from the reference.
 
 ## Results (as of Oct 2026, hypothetical)
 
 | 65/35 | Reference | SAA |
 |---|---|---|
-| Equities / government bonds / credit / gold / commodities (%, rounded) | 65 / 35 / 0 / 0 / 0 | 53 / 20 / 14 / 10 / 4 |
+| Equities / government bonds / credit / gold / commodities (%, rounded) | 65 / 35 / 0 / 0 / 0 | 53 / 19 / 14 / 10 / 4 |
 | Expected return (nominal) | 6.51% | 6.45% |
 | Volatility | 10.2% | 9.8% |
 | Sharpe ratio | 0.24 | 0.25 |
@@ -106,7 +108,7 @@ These are ex-ante figures from the capital market assumptions, not backtested re
 Nominal USD; subtract 2.34% expected inflation (10-year breakeven) for real returns.
 Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% − term premium 0.91%).
 
-Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/37/18/7/3 (volatility 8.3% → 7.6%);
+Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/37/19/7/3 (volatility 8.3% → 7.6%);
 80/20 → SAA 67/5/15/9/4 (12.2% → 11.6%). The 2% tracking-error budget binds in all three.
 
 **What this shows:**
@@ -114,9 +116,9 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
   (three core blocks, three binding conditions), so the expected returns did not affect the weights. With
   mean-variance utility at the reference's own risk aversion, credit moves from 11% to 20% as the weight on
   equilibrium returns goes from 0% to 100% (`blend_sensitivity.csv`).
-- **The SAA is slightly safer than the reference, by choice.** The valuation-based CMAs give equities a lower
-  premium than equilibrium, so at the reference's risk appetite the optimiser takes less equity risk: volatility
-  9.8% vs 10.2%, expected return 7bp lower, Sharpe 0.25 vs 0.24. The 2% tracking-error budget binds and stops it
+- **The SAA is slightly safer than the reference, by design.** Funding the diversifiers and credit within the
+  tracking-error and equity-beta limits takes equities to 53% at every blend weight; the valuation-based CMAs then
+  favour government bonds over credit: volatility 9.8% vs 10.2%, expected return 6bp lower, Sharpe 0.25 vs 0.24. The 2% tracking-error budget binds and stops it
   de-risking further; with a 3% budget it would cut volatility to 8.4% (`te_frontier.csv`).
 - **The weights are not precise.** Portfolios within 5bp of the optimum hold 0–20% credit and 10–31% government
   bonds; resampled weights span a similar range. The largest input sensitivities are the market Sharpe ratio, the
@@ -124,14 +126,15 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
   and the cash-rate rule barely move the weights (< 0.5pp; `tornado.csv`).
 - **Anchoring matters.** An unanchored optimiser on valuation-only CMAs puts 55% in credit and nothing in
   government bonds or gold.
-- **The SAA loses less than the reference in every stress test:** 2008 −32% vs −37%, dot-com −18% vs −23%,
+- **The SAA loses less than the reference in every stress test:** 2008 −32% vs −37%, dot-com −17% vs −23%,
   stagflation −13% vs −17%, 2022 −17% vs −19%. Part of this is its slightly lower risk; against a portfolio with
   the same diversifiers at the reference's full volatility (the simple rule), the SAA still does better in
-  equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its extra government bonds hurt
+  equity-led crashes but slightly worse in 2022 and a rates-up scenario, where its larger fixed-income holding (bonds plus credit, 33% vs
+  25%) hurts
   (`stress_tests.csv`).
 - **Over 20 years the SAA trades a little median return for a better bad case.** In 10,000 simulated 20-year
   paths (real terms, block bootstrap of history re-centred to the CMAs): median real return 3.91% vs 3.95% a
-  year; 1-in-20 bad case −1.04% vs −1.30%; chance of losing money after inflation 9.4% vs 10.6%; typical worst real
+  year; 1-in-20 bad case −1.05% vs −1.30%; chance of losing money after inflation 9.4% vs 10.6%; typical worst real
   drawdown −31% vs −34%. The SAA beats the reference on 47% of paths, as expected of a slightly lower-risk
   portfolio (`outcomes.csv`).
 - **Risk budget by layer.** Of the live portfolio's 10.0% volatility, the reference contributes 9.9pp, the SAA
@@ -238,11 +241,14 @@ app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs,
 - The stress tests and the outcome simulation reset to SAA weights every month; the range-based rebalancing policy
   is stated, not simulated.
 - **The SAA is ex-ante only.** It is built once on current data and has no historical backtest: its inputs
-  (trailing P/E, ICE BofA credit yields, market-cap splits) have no free point-in-time history. The TAA backtest
+  (ETF distribution yields, ICE BofA spreads, term premia, market-cap splits) have no complete free point-in-time
+  history. The TAA backtest
   holds today's SAA weights throughout and measures only the active return of the tilts.
 - Market-cap splits and the global market portfolio are approximate, rounded public figures.
-- Equity P/E ratios come from Yahoo and are approximate; they can be overridden in config.
-- The global ex-US hedged bond yield is a manual estimate.
+- Judgement inputs: equity net buybacks and real earnings growth, and expected credit losses, are set in config
+  and dated (the tornado chart shows their effect). The CAPE valuation change applies to the US only.
+- The foreign term premium for hedged ex-US bonds is assumed equal to the US one; EM debt uses the EM corporate
+  spread as a proxy for the sovereign spread.
 - Currency hedging costs, fees and taxes are not modelled.
 - Expected returns are long-term assumptions, not forecasts of actual results.
 - TAA: macro data uses today's vintage (CFNAI is revised), and only a one-month publication lag is applied.

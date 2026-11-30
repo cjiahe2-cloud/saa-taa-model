@@ -12,6 +12,7 @@ m, cma = d["meta"], d["cma"].join(d["assets"])
 cma = cma[cma.index != "cash"].copy()
 order = {b: i for i, b in enumerate(d["blocks_order"])}
 cma = cma.sort_values(by="block", key=lambda s: s.map(order))
+cma["conditional"] = m["cash_rate"] + cma["conditional_excess_arith"]   # arithmetic, as blended (compound + σ²/2)
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Cash rate (10-year average)", f"{m['cash_rate']:.2f}%", help=m.get("cash_method"))
@@ -29,11 +30,14 @@ Risk aversion is set so the market portfolio earns a Sharpe ratio of {m['market_
 (market volatility {m['market_vol']:.1f}%).
 
 **Conditional (valuation building blocks).**
-Bonds: current yield at matching maturity. TIPS: real yield + breakeven inflation.
-Credit: effective yield minus expected credit losses. Equities: earnings yield (1/PE) + expected inflation.
-REITs: dividend yield + inflation + real growth.
+Government bonds and TIPS: expected cash + the Kim-Wright term premium at each fund's maturity.
+Credit: expected cash + term premium + option-adjusted spread − expected default losses.
+Equities: dividend yield + net buybacks + real earnings growth + valuation change (US only, Shiller CAPE)
++ expected inflation. REITs: dividend yield + inflation + real growth.
+These are compound returns; half the variance (σ²/2) is added to make them arithmetic, like the equilibrium.
 
-**Blended.** {m['blend_equilibrium_weight']:.0%} equilibrium + {1 - m['blend_equilibrium_weight']:.0%} conditional.
+**Blended.** {m['blend_equilibrium_weight']:.0%} equilibrium + {1 - m['blend_equilibrium_weight']:.0%} conditional
+(both arithmetic).
 Gold and commodities pay no income, so there is no valuation anchor: they use the equilibrium return only
 (and their SAA weights do not depend on it).
 
@@ -80,8 +84,10 @@ tbl = tbl.rename(columns={"block_name": "Block", "equilibrium": "Equilibrium %",
                           "verify": "Check"})
 st.dataframe(tbl.style.format({c: "{:.2f}" for c in ["Equilibrium %", "Conditional %", "Blended %",
                                                       "Volatility %"]}), width="stretch")
-st.caption("⚠ verify = manual estimate or approximate data source; update it in config/saa.yaml before relying on "
-           "it. All other inputs are pulled automatically from FRED at the latest month-end.")
+st.caption("Conditional returns are shown in arithmetic terms, so the blend lies between the two. "
+           "⚠ verify = approximate data source to check before relying on it. Market data come from FRED, Yahoo "
+           "and Shiller at the snapshot date; equity buybacks, real growth and credit losses are judgement inputs "
+           "set in config/saa.yaml.")
 
 st.divider()
 st.subheader("Sensitivity to the cash-rate assumption")
@@ -103,7 +109,6 @@ tbl = pd.DataFrame({
 }).set_index("Cash rate method")
 st.dataframe(tbl, width="stretch")
 st.caption(
-    f"SAA for the {d['label']} reference. The cash rate shifts every expected return up or down by the same amount, but it also "
-    "sets how attractive bonds look versus cash. A higher assumed cash rate (e.g. the 2-year yield, which covers only "
-    "2 years and includes a term premium) makes bonds look unattractive, so the SAA cuts bonds and holds cash. "
-    "The default (first row) is the market-implied 10-year average.")
+    f"SAA for the {d['label']} reference. The cash rate shifts every expected return up or down by about the same "
+    "amount and leaves the weights almost unchanged (bond returns are built as cash + term premium, so bonds' "
+    "excess return does not depend on it). The default (first row) is the market-implied 10-year average.")
