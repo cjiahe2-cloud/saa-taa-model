@@ -229,10 +229,18 @@ def main() -> None:
         f"that keep their share of portfolio risk within budget "
         f"(gold {dv['gold']['risk_budget']:.0%}, commodities {dv['commodities']['risk_budget']:.0%}, together "
         f"{dv['total_risk_budget']:.0%}; maximum weights {dv['gold']['max_weight']:.0%} and "
-        f"{dv['commodities']['max_weight']:.0%}).")
+        f"{dv["commodities"]["max_weight"]:.0%}).¹")
     add(f"3. **Core blocks.** Equities, government bonds, credit and cash are set by mean-variance utility at the "
         f"reference's own implied risk aversion (λ = {anchor['risk_aversion']:.2f}), subject to the risk anchor and "
         "policy limits (credit ≤ 20%, government bonds ≥ 5%, cash ≤ 5%; ±25pp backstop bands).")
+    add("")
+    add(f"*¹ Gold's {dv['gold']['max_weight']:.0%} cap is a deliberate policy limit (SAA weight "
+        f"{bw.loc['gold', 'SAA']:.1f}%). It is above what mainstream sovereign wealth funds disclose (most hold little "
+        "or no gold; central banks hold far more, but for reserve management, not long-term real returns). It is "
+        "accepted here because peers get inflation protection and diversification mainly from private real assets "
+        "(real estate, infrastructure), which are out of scope, so gold and commodities fill that role. Gold is the "
+        "largest single use of the tracking-error budget (Section 6); after a rally, the rebalancing policy "
+        "(Section 7) trades it back towards its SAA weight.*")
     add("")
     add("**Binding constraints:** " + "; ".join(binding["binding"]) + ".")
     add("")
@@ -399,8 +407,8 @@ def main() -> None:
     add(table(bat.rename_axis("Block")))
     add("")
     top = bact[bcol].idxmax()
-    add(f"{top} is the largest single source of active risk: it is the main bet against the reference, and the one "
-        "the committee should be most comfortable defending.")
+    add(f"The {top.lower()} position ({bat.loc[top, 'Active weight']}) is the largest single source of active risk: "
+        "it is the main bet against the reference, and the one the committee should be most comfortable defending.")
     add("")
 
     # ------------------------------------------------------------------------------------------------ 7

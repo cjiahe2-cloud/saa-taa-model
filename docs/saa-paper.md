@@ -88,8 +88,10 @@ Conditional returns for gold and commodities are shown for reference only; their
 ## 4. Portfolio construction
 
 1. **Building blocks.** Assets that move together form a block (equities, government bonds, credit, gold, commodities, cash). Inside each block, assets are held at approximate market-capitalisation weights, so the reference and the SAA use the same building blocks.
-2. **Diversifiers.** Gold and commodities are sized by risk budget, not return forecast: the largest weights that keep their share of portfolio risk within budget (gold 7%, commodities 3%, together 10%; maximum weights 10% and 5%).
+2. **Diversifiers.** Gold and commodities are sized by risk budget, not return forecast: the largest weights that keep their share of portfolio risk within budget (gold 7%, commodities 3%, together 10%; maximum weights 10% and 5%).¹
 3. **Core blocks.** Equities, government bonds, credit and cash are set by mean-variance utility at the reference's own implied risk aversion (λ = 2.77), subject to the risk anchor and policy limits (credit ≤ 20%, government bonds ≥ 5%, cash ≤ 5%; ±25pp backstop bands).
+
+*¹ Gold's 10% cap is a deliberate policy limit (SAA weight 10.0%). It is above what mainstream sovereign wealth funds disclose (most hold little or no gold; central banks hold far more, but for reserve management, not long-term real returns). It is accepted here because peers get inflation protection and diversification mainly from private real assets (real estate, infrastructure), which are out of scope, so gold and commodities fill that role. Gold is the largest single use of the tracking-error budget (Section 6); after a rally, the rebalancing policy (Section 7) trades it back towards its SAA weight.*
 
 **Binding constraints:** Commodities: risk budget (3% of risk); Tracking error = budget (2.0%).
 
@@ -221,7 +223,7 @@ Tracking error of 2.00% by block:
 | Credit | +13.9pp | +0.03pp |
 | Government Bonds | -15.7pp | -0.04pp |
 
-Gold is the largest single source of active risk: it is the main bet against the reference, and the one the committee should be most comfortable defending.
+The gold position (+10.0pp) is the largest single source of active risk: it is the main bet against the reference, and the one the committee should be most comfortable defending.
 
 ## 7. Implementation and governance
 
