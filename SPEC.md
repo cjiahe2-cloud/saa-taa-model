@@ -157,7 +157,7 @@ have no free point-in-time history.
   cost ~3bp a year (Balanced 6.70% → 6.67%). The SAA's benefit is how risk is spread
   (Balanced: equity share of risk 90% → 83%, diversifiers ~10%).
 
-### Review follow-ups (2026-11-29, see `docs/reviews/2026-11-29-saa-review.md`)
+### Follow-ups (2026-11-29)
 - **Factor risk report added.** Block shares overstate the diversification: in factor terms growth's share of risk
   falls 90% → 85% (Balanced) and 94% → 90% (Growth), and *rises* 66% → 69% in Conservative, where credit replaces
   government bonds. Gold and commodities' ~10% block risk share is only ~4–5% inflation and defensiveness risk.
