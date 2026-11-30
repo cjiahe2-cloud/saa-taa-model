@@ -8,6 +8,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("Tactical Asset Allocation",
            "Tilts around the SAA: momentum, value, carry and macro signals, weighted by their information "
            "coefficient and sized within a 2% tracking-error budget. Model output is hypothetical.")
+st.info("**Work in progress.** The TAA signals and backtest are built; the total active-risk budget and an independent review are still to come. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
