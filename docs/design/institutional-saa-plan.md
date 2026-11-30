@@ -1,6 +1,6 @@
 # Institutional SAA upgrade — design plan (v2, revised after design review, 2026-11-29)
 
-Design review: `docs/reviews/2026-11-29-institutional-plan-design-review.md`. Parameters: `docs/decisions.md`.
+Parameters: `docs/decisions.md`.
 
 ## Goal
 Upgrade the Phase 1 SAA from a three-profile model to a **simplified institutional SAA for a Singapore
@@ -22,7 +22,7 @@ credible reference-portfolio SAA process, and it is a CV showcase (asset-manager
 | Out of scope | Private markets (PE, private credit, private real estate), liabilities / ALM, leverage, shorting |
 | Data | Public only (Yahoo, FRED, Ken French, Shiller, US Treasury); every manual input dated and sourced |
 
-## Current state (see README.md, SPEC.md, docs/reviews/2026-11-29-saa-review.md)
+## Current state (see README.md, SPEC.md)
 Reference → expanded universe (6 blocks) → CMAs (50% equilibrium via reverse optimisation + 50% conditional from
 yields / earnings yields) → Stage 1 fixed market-cap splits → Stage 2 diversifiers by risk budget + core MVO at
 reference volatility within ±15pp bands. Factor risk decomposition as a diagnostic. TAA (Phase 2) tilts around
@@ -36,9 +36,9 @@ The author wants to **keep MVO** (to demonstrate MVO skill) but make its behavio
 ### Stage A — Foundations
 1. `investor` section in `config/saa.yaml` (IPS: objective, horizon, currency, reference, risk anchor, constraints,
    review cycle). The three legacy profiles keep running until Stage E.
-2. **Dated input snapshots (I4):** `scripts/snapshot_inputs.py` freezes all inputs in `data/inputs/<as_of>/` with a
+2. **Dated input snapshots:** `scripts/snapshot_inputs.py` freezes all inputs in `data/inputs/<as_of>/` with a
    manifest; `run_saa.py` / `run_taa.py` read only from a snapshot. CMA FRED series taken at one common month-end.
-3. Convergence checks (M1), errors instead of silent zero-fills (M7), market-cap splits for equilibrium (M5).
+3. Convergence checks, errors instead of silent zero-fills, market-cap splits for equilibrium.
 4. `docs/decisions.md` (ex-ante decision log) and `docs/saa-paper.md` (SAA paper skeleton).
 
 ### Stage B — Capital market assumptions
@@ -46,22 +46,22 @@ The author wants to **keep MVO** (to demonstrate MVO skill) but make its behavio
    sensitivities each window alone and stock-bond correlation ±0.3; identity-on-correlation shrinkage, fitted
    intensity reported.
 2. **Government bonds:** excess return = maturity-matched Kim-Wright term premium (interpolated; 25Y extrapolated,
-   capped, flagged); "yield − cash" and ACM as cross-checks (I2).
-3. **Arithmetic vs geometric (I1):** conditional leg converted to arithmetic before blending; both reported.
+   capped, flagged); "yield − cash" and ACM as cross-checks.
+3. **Arithmetic vs geometric:** conditional leg converted to arithmetic before blending; both reported.
 4. **Equity building blocks** in real terms + inflation: dividend yield (ETF distributions), net buybacks (US
    manual, dated), long-run real growth (one sourced number per region), valuation change (US CAPE partial
    reversion to a pre-declared anchor; ex-US zero). Block return shown with and without valuation change.
 5. **Currency:** unhedged equities at constant real FX (stated); hedged ex-US bonds = USD cash + term premium at the
-   fund's duration, spot-carry version shown (replaces manual 4.50%, I3); `glb_agg` labelled as aggregate.
+   fund's duration, spot-carry version shown (replaces manual 4.50%); `glb_agg` labelled as aggregate.
 6. **Nominal and real** CMAs; ranges from input scenarios; blend-weight sensitivity (0–100%).
-7. Fixed-income splits from one dated index factsheet plus a duration check; TIPS note (M3).
+7. Fixed-income splits from one dated index factsheet plus a duration check; TIPS note.
 
 ### Stage C — Portfolio construction
 1. Core MVO with the risk anchor: vol ≤ reference, TE vs reference ≤ 2%, equity beta ≤ reference
    (`stage2.risk_anchor`); bands as backstops. Outputs: binding constraints, TE used, SAA − reference.
 2. Diagnostics: MVO vs simple re-risk rule; **weight uncertainty** (near-optimal range + Michaud resampled 5th–95th
    percentile weights, one exhibit); MVO without anchoring (conditional-only CMAs, no TE/bands).
-3. Frontier under the SAA's own constraints (I7); assumption tornado (inputs moving any block weight > 2pp).
+3. Frontier under the SAA's own constraints; assumption tornado (inputs moving any block weight > 2pp).
 4. Stress tests from Stage D1 run before finalising (validates the beta constraint).
 
 ### Stage D — Risk and outcomes
@@ -86,7 +86,7 @@ The author wants to **keep MVO** (to demonstrate MVO skill) but make its behavio
    missing that an institutional reviewer would expect, given public data only and no private markets?
 2. Is 65/35 a sensible reference, and is "same volatility as the reference" the right risk anchor for a
    sovereign fund, versus e.g. a tracking-error budget vs the reference or a drawdown-based tolerance?
-3. Stage A I2 fix: which horizon-consistent bond return approach is most defensible with free data?
+3. Stage A bond-horizon fix: which horizon-consistent bond return approach is most defensible with free data?
 4. Stage B equities: is the building-block decomposition with partial CAPE mean reversion appropriate, given only
    US has free CAPE history? How should the conditional/equilibrium blend weight be set or justified?
 5. Currency: zero expected FX return vs PPP for unhedged equities; hedged bonds via rate differential — sound?
