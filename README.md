@@ -5,6 +5,9 @@ practitioner process: start from a simple reference portfolio, expand the univer
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
 
+**Live dashboard: [saa-taa-model.streamlit.app](https://saa-taa-model-l6h6rsmunrshpjaksi4yaj.streamlit.app)**
+(free hosting: if the app has been idle, click the wake-up button and allow about a minute to start).
+
 > Hypothetical model for educational and research purposes only. Not investment advice. Public data only.
 
 ## What this demonstrates
