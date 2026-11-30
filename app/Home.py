@@ -21,10 +21,14 @@ kpis = [("Expected return", "{:.2f}%", "pp"), ("Volatility", "{:.2f}%", "pp"),
 for c, (k, fmt, unit) in zip(cols, kpis):
     saa, ref = st_.loc[k, "SAA"], st_.loc[k, "Reference"]
     c.metric(f"SAA {k.lower()}" if k != "Sharpe" else "SAA Sharpe ratio", fmt.format(saa),
-             delta=f"Reference: {fmt.format(ref)}", delta_color="off", delta_arrow="off")
-st.caption("Expected returns from blended capital market assumptions (see *CMAs*). "
-           "The SAA's risk is anchored to the reference portfolio: volatility and equity beta no higher, "
-           "tracking error at most 2%.")
+             delta=f"Reference: {fmt.format(ref)}" + ("¹" if k == "Expected return" else ""),
+             delta_color="off", delta_arrow="off")
+gap_bp = (st_.loc["Expected return", "Reference"] - st_.loc["Expected return", "SAA"]) * 100
+st.caption(f"¹ {gap_bp:.0f}bp lower by design: the SAA holds less equity "
+           f"({d['bw'][p].loc['equities', 'SAA']:.0%} vs {d['bw'][p].loc['equities', 'Reference']:.0%}) and holds "
+           "gold for diversification, not return. In exchange it is less volatile and loses less in crises.  \n"
+           "Expected returns from blended capital market assumptions (see *CMAs*). The SAA's risk is anchored to the "
+           "reference portfolio: volatility and equity beta no higher, tracking error at most 2%.")
 
 with st.expander("How the SAA is built (four steps)", expanded=False):
     st.markdown("""
@@ -39,6 +43,20 @@ with st.expander("How the SAA is built (four steps)", expanded=False):
    *Stage 2:* gold and commodities are *diversifying alternatives*, sized by the largest weight that keeps them
    within a risk budget. Equities, government bonds, credit and cash are set by mean-variance utility at the
    reference's own implied risk aversion, within the limits above.
+""")
+
+with st.expander("Why no private markets?", expanded=False):
+    st.markdown("""
+Large funds diversify mainly through **private markets** (private equity, real estate, infrastructure). They are
+excluded here for simplicity and data reasons, so gold and commodities stand in as the diversifiers.
+
+- **No reliable free data.** Private-market returns are appraisal-based and smoothed, so their volatility and
+  correlations look artificially low, and an optimiser would over-allocate to them.
+- **They need a different framework:** illiquidity, commitment pacing and a liquidity budget.
+
+**How I would add them:** de-smooth the returns, then treat each private asset as its public equivalent plus an
+illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as GIC and
+CPP Investments fund private investments from the reference.
 """)
 
 st.divider()

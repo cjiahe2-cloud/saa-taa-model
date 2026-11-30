@@ -74,6 +74,19 @@ Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-st
 5. **Factor risk check (diagnostic only).** The result is decomposed into four macro factors (growth, duration,
    inflation, defensiveness) to show where diversification is real. Factors describe the SAA; they do not drive it.
 
+## Scope: why no private markets?
+
+Large funds diversify mainly through private markets (private equity, real estate, infrastructure). They are
+excluded here for simplicity and data reasons, so gold and commodities stand in as the diversifiers.
+
+- **No reliable free data.** Private-market returns are appraisal-based and smoothed, so their volatility and
+  correlations look artificially low, and an optimiser would over-allocate to them.
+- **They need a different framework:** illiquidity, commitment pacing and a liquidity budget.
+
+**How I would add them:** de-smooth the returns, then treat each private asset as its public equivalent plus an
+illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as GIC and
+CPP Investments fund private investments from the reference.
+
 ## Results (as of Oct 2026, hypothetical)
 
 | 65/35 | Reference | SAA |
