@@ -24,12 +24,13 @@ for c, (k, fmt, unit) in zip(cols, kpis):
     c.metric(f"SAA {k.lower()}" if k != "Sharpe" else "SAA Sharpe ratio", fmt.format(saa), delta=delta,
              delta_color="off")
 st.caption("Expected returns from blended capital market assumptions (see *CMAs*). "
-           "The SAA is built at the same volatility as the reference portfolio.")
+           "The SAA's risk is anchored to the reference portfolio: volatility and equity beta no higher, "
+           "tracking error at most 2%.")
 
 with st.expander("How the SAA is built (four steps)", expanded=False):
     st.markdown("""
-1. **Reference portfolio.** Only equities and government bonds, matched to the investor's risk tolerance.
-   Its volatility becomes the risk target.
+1. **Reference portfolio.** Only equities and government bonds (65/35), stating the fund's risk appetite.
+   The SAA must stay close to it: volatility and equity beta no higher, tracking error at most 2%.
 2. **Expanded universe.** Assets grouped into building blocks that move together (see *Building Blocks*):
    equities, government bonds, credit, gold, commodities, cash.
 3. **Capital market assumptions.** Long-term expected returns blending equilibrium (implied by market weights)
@@ -37,8 +38,8 @@ with st.expander("How the SAA is built (four steps)", expanded=False):
 4. **Two-stage hierarchical optimisation.**
    *Stage 1:* inside each block, market-cap splits.
    *Stage 2:* gold and commodities are *diversifying alternatives*, sized by the largest weight that keeps them
-   within a risk budget. Equities, government bonds, credit and cash are set by mean-variance at the reference
-   portfolio's volatility, within limits that keep the SAA anchored to the reference.
+   within a risk budget. Equities, government bonds, credit and cash are set by mean-variance utility at the
+   reference's own implied risk aversion, within the limits above.
 """)
 
 st.divider()
@@ -91,8 +92,8 @@ lo = fr.groupby("frontier")["vol"].min()
 st.caption(
     f"Best achievable expected return at each risk level (long-only, block level, blended CMAs). "
     f"At the reference's risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
-    f"**{gain:.0f} bp**; the SAA sits **{gap:.0f} bp** below it, the cost of its guardrails (±15pp limits around "
-    f"the reference, diversifiers sized by risk budget rather than return). The expanded universe also reaches "
+    f"**{gain:.0f} bp**; the SAA sits **{gap:.0f} bp** below it, the cost of its guardrails (2% tracking-error and "
+    f"equity-beta limits vs the reference, diversifiers sized by risk budget rather than return). The expanded universe also reaches "
     f"lower risk: minimum volatility {lo['Expanded universe']:.1f}% vs {lo['Equities + government bonds']:.1f}%. "
     f"Cash is capped at 5% in the expanded frontier, as in the SAA, so the gain reflects diversification rather "
     f"than holding risk-free cash.")
@@ -127,7 +128,8 @@ with right:
     style(fig, height=360, yfmt=".0%")
     st.plotly_chart(fig, width="stretch")
     st.caption("Share of total portfolio variance from each block. The reference portfolio's risk is almost all "
-               "equity risk; the SAA spreads part of it to gold and commodities at the same total volatility.")
+               "equity risk; the SAA spreads part of it to credit, gold and commodities, at slightly lower "
+               "total volatility.")
 
 st.divider()
 st.subheader("Risk by macro factor")
@@ -192,4 +194,4 @@ with c2:
     lim = meta_p["limits"]
     st.caption("Block limits: " + " · ".join(
         f"{bn[b]} {lo:.0%}–{hi:.0%}" for b, (lo, hi) in lim.items()) +
-        ". Equities and government bonds may move ±15pp from the reference.")
+        ". These are wide backstops; the 2% tracking-error budget vs the reference does the anchoring.")
