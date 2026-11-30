@@ -129,7 +129,7 @@
     "counts": {
       "main": {
         "draws": 100,
-        "converged": 99
+        "converged": 100
       }
     }
   },
@@ -217,11 +217,11 @@
       "anchor": {
         "risk_aversion": 2.766594853604608,
         "max_tracking_error": 0.02,
-        "tracking_error": 0.020000000000007064,
+        "tracking_error": 0.02,
         "max_equity_beta": 0.6768806417518544,
-        "equity_beta": 0.6330310210322441
+        "equity_beta": 0.6335847943025861
       }
     }
   },
-  "generated": "2026-11-30 09:17"
+  "generated": "2026-11-30 13:58"
 }
