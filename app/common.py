@@ -24,13 +24,13 @@ DISCLAIMER = (
 PALETTE = {
     "light": {
         "cat": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
-        "text": "#0b0b0b", "muted": "#52514e", "grid": "#e6e5e1", "surface": "#fcfcfb",
-        "div": ["#e34948", "#f0efec", "#2a78d6"], "neutral": "#a3a29c",
+        "text": "#1f1d1a", "muted": "#5e5a52", "grid": "#e4dfd5", "surface": "#f8f6f1",
+        "div": ["#e34948", "#ece8e0", "#2a78d6"], "neutral": "#a39e94",
     },
     "dark": {
         "cat": ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"],
-        "text": "#f0efec", "muted": "#c3c2b7", "grid": "#333331", "surface": "#1a1a19",
-        "div": ["#e66767", "#383835", "#3987e5"], "neutral": "#6b6a64",
+        "text": "#ece9e2", "muted": "#bdb8ae", "grid": "#33312d", "surface": "#1c1b19",
+        "div": ["#e66767", "#3a3733", "#3987e5"], "neutral": "#6e6a62",
     },
 }
 
@@ -58,7 +58,8 @@ def style(fig: go.Figure, height: int = 380, yfmt: str | None = None) -> go.Figu
     p = pal()
     fig.update_layout(
         height=height, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=p["muted"], size=12), margin=dict(l=10, r=10, t=10, b=10),
+        font=dict(color=p["muted"], size=12, family="Inter, system-ui, sans-serif"),
+        margin=dict(l=10, r=10, t=10, b=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color=p["text"])),
         hoverlabel=dict(font_size=12), bargap=0.25, bargroupgap=0.08,
     )

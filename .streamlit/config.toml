@@ -1,0 +1,37 @@
+# Dashboard theme: warm editorial look (cream background, serif headings, clay accent).
+# Free Google Fonts: Lora (headings) and Inter (body). Chart colours live in app/common.py (PALETTE).
+
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+headingFont = "Lora:https://fonts.googleapis.com/css2?family=Lora:wght@500;600&display=swap"
+headingFontWeights = 500
+baseRadius = "0.5rem"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#a8542f"
+backgroundColor = "#f8f6f1"
+secondaryBackgroundColor = "#efebe3"
+textColor = "#1f1d1a"
+linkColor = "#a8542f"
+borderColor = "#e2ddd2"
+dataframeBorderColor = "#e2ddd2"
+dataframeHeaderBackgroundColor = "#efebe3"
+
+[theme.light.sidebar]
+backgroundColor = "#f1eee7"
+secondaryBackgroundColor = "#e8e3d9"
+
+[theme.dark]
+primaryColor = "#d98a65"
+backgroundColor = "#1c1b19"
+secondaryBackgroundColor = "#272522"
+textColor = "#ece9e2"
+linkColor = "#d98a65"
+borderColor = "#3a3733"
+dataframeBorderColor = "#3a3733"
+dataframeHeaderBackgroundColor = "#272522"
+
+[theme.dark.sidebar]
+backgroundColor = "#222120"
+secondaryBackgroundColor = "#2d2b27"
