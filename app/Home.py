@@ -24,9 +24,10 @@ for c, (k, fmt, unit) in zip(cols, kpis):
              delta=f"Reference: {fmt.format(ref)}" + ("¹" if k == "Expected return" else ""),
              delta_color="off", delta_arrow="off")
 gap_bp = (st_.loc["Expected return", "Reference"] - st_.loc["Expected return", "SAA"]) * 100
-st.caption(f"¹ {gap_bp:.0f}bp lower by design: the SAA holds less equity "
-           f"({d['bw'][p].loc['equities', 'SAA']:.0%} vs {d['bw'][p].loc['equities', 'Reference']:.0%}) and holds "
-           "gold for diversification, not return. In exchange it is less volatile and loses less in crises.  \n"
+st.caption(f"¹ {gap_bp:.0f}bp lower by design: to make room for gold, commodities and credit within its risk "
+           f"limits, the SAA holds less equity ({d['bw'][p].loc['equities', 'SAA']:.0%} vs "
+           f"{d['bw'][p].loc['equities', 'Reference']:.0%}), and gold is held for diversification, not return. In "
+           "exchange it is less volatile and loses less in crises.  \n"
            "Expected returns from blended capital market assumptions (see *CMAs*). The SAA's risk is anchored to the "
            "reference portfolio: volatility and equity beta no higher, tracking error at most 2%.")
 
@@ -40,8 +41,8 @@ with st.expander("How the SAA is built (four steps)", expanded=False):
    with conditional (current valuations).
 4. **Two-stage hierarchical optimisation.**
    *Stage 1:* inside each block, market-cap splits.
-   *Stage 2:* gold and commodities are *diversifying alternatives*, sized by the largest weight that keeps them
-   within a risk budget. Equities, government bonds, credit and cash are set by mean-variance utility at the
+   *Stage 2:* gold and commodities are *diversifying alternatives*, sized by risk, not return forecasts: each has
+   a risk budget and a weight cap, and the 2% tracking-error budget also limits them. Equities, government bonds, credit and cash are set by mean-variance utility at the
    reference's own implied risk aversion, within the limits above.
 """)
 
@@ -55,8 +56,8 @@ excluded here for the two reasons below, so gold and commodities stand in as the
 - **They need a different framework:** illiquidity, commitment pacing and a liquidity budget.
 
 **How I would add them:** de-smooth the returns, then treat each private asset as its public equivalent plus an
-illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as GIC and
-CPP Investments fund private investments from the reference.
+illiquidity premium (e.g. private equity ≈ levered equities). This is how reference-portfolio funds such as CPP
+Investments fund private investments from the reference.
 """)
 
 st.divider()
@@ -207,11 +208,11 @@ with c1:
     dv = d["div"].query("profile == @p").drop(columns="profile")
     dv.index = [bn[b] for b in dv.index]
     st.dataframe(dv.rename(columns={"weight": "Weight", "max_weight": "Weight cap", "risk_share": "Share of risk",
-                                    "risk_budget": "Risk budget"}).style.format("{:.1%}"), width="stretch")
+                                    "risk_budget": "Risk budget"}).style.format("{:.2%}"), width="stretch")
     total = d["cfg"]["stage2"]["diversifiers"]["total_risk_budget"]
-    st.caption(f"Sized by *maximise inclusion within a risk budget* (doc §2.6): the largest weight such that each "
-               f"one's share of total risk stays within its budget (combined at most {total:.0%}) and its weight "
-               "within its cap. No return forecast is used for sizing.")
+    st.caption(f"Each has a risk budget (combined at most {total:.0%}) and a weight cap; no return forecast is used "
+               "for sizing. Commodities stop at their risk budget. Gold stops just under its cap, where the 2% "
+               "tracking-error budget binds.")
 with c2:
     st.subheader("Constraints that bind")
     meta_p = d["meta"]["binding"][p]

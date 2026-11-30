@@ -43,9 +43,9 @@ st.caption(f"Diagonal = average correlation between assets inside the block (—
 st.markdown("""
 **Grouping decisions**
 - **REITs are in equities**: they move with US equities (correlation about 0.7), not with other real assets.
-- **TIPS are in government bonds**: they move with Treasuries (about 0.7–0.8).
-- **Asia ex-Japan is not held separately**: it is about 0.97 correlated with EM equities and largely contained in
-  that index, so holding both would double-count it.
-- **Gold and commodities are separate**: they barely move with each other (about 0.1) and are treated as
-  diversifying alternatives, sized by a risk budget rather than by a return forecast.
+- **TIPS are in government bonds**: they move with Treasuries (about 0.6–0.7) and have no equity-like risk.
+- **Asia ex-Japan is not held separately**: most of it is already inside the EM equities index, so holding both
+  would double-count it.
+- **Gold and commodities are separate**: they barely move with each other (about 0.2) and are treated as
+  diversifying alternatives, sized by risk rather than by a return forecast.
 """)
