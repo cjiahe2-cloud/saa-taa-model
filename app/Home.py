@@ -91,7 +91,7 @@ gap = (interp["Expanded universe"] - sp.loc["Expected return", "SAA"]) * 100
 lo = fr.groupby("frontier")["vol"].min()
 st.caption(
     f"Best achievable expected return at each risk level (long-only, block level, blended CMAs). "
-    f"At the reference's risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
+    f"At the SAA's risk level ({v:.1f}% volatility) expanding the universe lifts the frontier by "
     f"**{gain:.0f} bp**; the SAA sits **{gap:.0f} bp** below it, the cost of its guardrails (2% tracking-error and "
     f"equity-beta limits vs the reference, diversifiers sized by risk budget rather than return). The expanded universe also reaches "
     f"lower risk: minimum volatility {lo['Expanded universe']:.1f}% vs {lo['Equities + government bonds']:.1f}%. "
