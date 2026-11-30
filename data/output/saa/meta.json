@@ -139,6 +139,26 @@
       }
     }
   },
+  "outcomes": {
+    "n_paths": 10000,
+    "years": 20,
+    "horizons": [
+      10,
+      20
+    ],
+    "switch_year": 10,
+    "history_months": 240,
+    "mean_block_months": 18,
+    "mean_uncertainty_years": 20,
+    "drawdown_threshold": -0.25,
+    "seed": 20261130,
+    "history": "2006-11 to 2026-10",
+    "cpi_interpolated_months": [
+      "2025-10"
+    ],
+    "history_inflation_mean": 2.577087770409578,
+    "history_inflation_vol": 1.072412784700775
+  },
   "binding": {
     "conservative": {
       "binding": [
@@ -245,5 +265,5 @@
       }
     }
   },
-  "generated": "2026-11-29 22:14"
+  "generated": "2026-11-30 07:42"
 }

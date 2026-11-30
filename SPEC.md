@@ -107,6 +107,16 @@ crises (2000–02, 2008, 2020, 2022; long-history funds before ETF inception, fi
 equity −30% shock via the covariance, and three macro scenarios (stagflation, deflationary recession, rates up) as
 one-year factor moves in standard deviations (`stress_tests.csv`).
 
+**Outcome simulation (Stage D2, reported only):** 10,000 paths of 20 years of real (CPI-adjusted) returns for the
+Reference, the SAA and the simple rule, using one set of random draws for all three. A stationary block bootstrap
+(mean block 18 months) samples monthly asset excess returns and CPI inflation together from the last 20 years;
+returns are re-coloured to the CMA covariance and re-centred to the CMA means, inflation to the 10y breakeven.
+Years 1–10 use the blended CMAs, years 11–20 equilibrium; cash stays at the CMA cash rate. Each path draws its own
+expected returns from N(CMA, covariance / 20) (mean uncertainty). Checks: the same bootstrap without mean
+uncertainty, and i.i.d. normal monthly returns. Outputs: real-return percentiles at 10 and 20 years, chance of a
+real loss, chance of missing the reference's median, chance of beating the reference, and real drawdowns
+(`outcomes.csv`, `outcome_fan.csv`).
+
 ### Outputs (dashboard, Phase 1)
 1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
    (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);
