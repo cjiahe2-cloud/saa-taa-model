@@ -37,7 +37,12 @@ PALETTE = {
 PORTFOLIOS = ["Reference", "SAA"]
 
 
+LIGHT_ONLY = True   # .streamlit/config.toml defines the light theme only; the dark palette is kept for reuse
+
+
 def mode() -> str:
+    if LIGHT_ONLY:
+        return "light"
     try:
         return "dark" if st.context.theme.type == "dark" else "light"
     except Exception:
