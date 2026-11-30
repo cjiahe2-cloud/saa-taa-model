@@ -117,6 +117,13 @@ uncertainty, and i.i.d. normal monthly returns. Outputs: real-return percentiles
 real loss, chance of missing the reference's median, chance of beating the reference, and real drawdowns
 (`outcomes.csv`, `outcome_fan.csv`).
 
+**Risk budget by layer (Stage D3, reported only; `scripts/run_risk_budget.py` after the TAA):** the live
+portfolio split into reference + SAA decisions (SAA − reference) + TAA tilts (TAA − SAA), all on the SAA's CMA
+covariance. Per layer: expected return (CMAs; TAA from its signals), stand-alone risk, contribution to total
+volatility and to active risk vs the reference (both add up exactly), equity beta, TE budget and budget used; the
+TAA row adds its backtest active return, tracking error and IR. By block: active weights and contributions to
+active risk (`risk_budget.csv`, `risk_budget_blocks.csv`).
+
 ### Outputs (dashboard, Phase 1)
 1. **SAA:** reference vs diversified SAA per profile — expected return, volatility, Sharpe; **efficient frontier**
    (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);
