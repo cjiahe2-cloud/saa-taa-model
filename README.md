@@ -5,6 +5,8 @@ practitioner process: start from a simple reference portfolio, expand the univer
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
 
+**Status:** SAA complete. TAA in progress (signals and backtest built; total active-risk budget and review still to come).
+
 **Live dashboard: [saa-taa-model.streamlit.app](https://saa-taa-model-l6h6rsmunrshpjaksi4yaj.streamlit.app)**
 (free hosting: if the app has been idle, click the wake-up button and allow about a minute to start).
 
