@@ -83,6 +83,10 @@ Cash rate: 4.03%, the expected 10-year average (10-year Treasury yield 4.94% −
   vs 10.0%; typical worst real drawdown −28% vs −32%. The SAA beats the reference on 46% of paths, as expected of
   a slightly lower-risk portfolio. Conservative gives up more median return (2.98% vs 3.26%) because its SAA
   takes noticeably less risk (`outcomes.csv`).
+- **Risk budget by layer.** Of the live Balanced portfolio's 9.3% volatility, the reference contributes 9.2pp, the
+  SAA decisions −0.3pp and the TAA tilts +0.3pp. Active risk vs the reference is 2.4%: 72% from the SAA layer
+  (full 2% budget used, mostly gold) and 28% from the TAA (1.2% of its 2% budget, IR ≈ 0.4 both ex-ante and in the
+  backtest). The two layers are nearly uncorrelated (0.1), so their risks partly offset (`risk_budget.csv`).
 - **Diversifiers are kept within budget.** Gold and commodities take 7–10% of risk; equities' share of risk falls
   by 14–23pp, growth's factor share by 5–15pp. The factor view is a diagnostic.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
@@ -140,6 +144,7 @@ cp .env.example .env                                 # then add your free FRED_A
 python scripts/snapshot_inputs.py                    # download all inputs and freeze them in data/inputs/<as_of>/
 python scripts/run_saa.py                            # CMAs -> SAA for all profiles, from the latest snapshot
 python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
+python scripts/run_risk_budget.py                    # risk budget by layer: reference -> SAA -> TAA
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
 pytest                                               # unit tests
 ```
@@ -156,7 +161,8 @@ config/taa.yaml       Phase 2 settings (decisions, signals, sizing, overlay)
 config/universe.yaml  assets, ETFs and historical proxies
 src/saataa/data       Yahoo / Ken French / FRED loaders, dated input snapshots, ETF + proxy return splicing
 src/saataa/saa        cma.py (capital market assumptions), hierarchical.py (two-stage optimisation),
-                      diagnostics.py, stress.py (stress tests), outcomes.py (20-year outcome simulation)
+                      diagnostics.py, stress.py (stress tests), outcomes.py (20-year outcome simulation),
+                      risk_budget.py (risk by layer)
 src/saataa/taa        signals.py, ic.py (walk-forward IC), sizing.py (risk budgeting), backtest.py
 src/saataa/factors    four-factor model (factor risk report for the SAA; fuller use in Phase 3)
 scripts/snapshot_inputs.py  download and freeze all inputs (dated snapshot)
