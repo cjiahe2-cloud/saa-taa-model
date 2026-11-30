@@ -20,9 +20,8 @@ kpis = [("Expected return", "{:.2f}%", "pp"), ("Volatility", "{:.2f}%", "pp"),
         ("Sharpe", "{:.2f}", ""), ("Diversifier share of risk", "{:.0f}%", "pp")]
 for c, (k, fmt, unit) in zip(cols, kpis):
     saa, ref = st_.loc[k, "SAA"], st_.loc[k, "Reference"]
-    delta = f"{saa - ref:+.2f}{unit} vs reference" if unit else f"{saa - ref:+.2f} vs reference"
-    c.metric(f"SAA {k.lower()}" if k != "Sharpe" else "SAA Sharpe ratio", fmt.format(saa), delta=delta,
-             delta_color="off")
+    c.metric(f"SAA {k.lower()}" if k != "Sharpe" else "SAA Sharpe ratio", fmt.format(saa),
+             delta=f"Reference: {fmt.format(ref)}", delta_color="off", delta_arrow="off")
 st.caption("Expected returns from blended capital market assumptions (see *CMAs*). "
            "The SAA's risk is anchored to the reference portfolio: volatility and equity beta no higher, "
            "tracking error at most 2%.")
@@ -68,14 +67,17 @@ fig.add_scatter(x=bp["vol"], y=bp["expected_return"], mode="markers+text", name=
 for prof in d["cfg"]["profiles"]:
     sp = stats_all.query("profile == @prof")
     sel = prof == p
+    bw_ = d["bw"][prof].astype(float)
     for s_ in PORTFOLIOS:
+        mix_ = "<br>".join(f"{lab} {bw_.loc[c, s_]:.0%}" for c, lab in MIX
+                           if c in bw_.index and bw_.loc[c, s_] > 0.005)
         fig.add_scatter(x=[sp.loc["Volatility", s_]], y=[sp.loc["Expected return", s_]], mode="markers",
-                        name=s_, legendgroup=s_, showlegend=sel,
+                        name=s_, legendgroup=s_, showlegend=sel, customdata=[mix_],
                         marker=dict(size=13 if sel else 8, color=pcm[s_], opacity=1 if sel else 0.35,
                                     symbol="circle" if s_ == "Reference" else "diamond",
                                     line=dict(width=2, color=pal()["surface"])),
                         hovertemplate=f"{s_} ({d['label']})<br>Volatility %{{x:.2f}}%<br>"
-                                      "Expected return %{y:.2f}%<extra></extra>")
+                                      "Expected return %{y:.2f}%<br><br>%{customdata}<extra></extra>")
 sp = stats_all.query("profile == @p")
 fig.add_annotation(x=sp.loc["Volatility", "SAA"], y=sp.loc["Expected return", "SAA"],
                    text="SAA", showarrow=True, arrowhead=0, ax=-60, ay=-30,
