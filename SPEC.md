@@ -123,6 +123,11 @@ volatility and to active risk vs the reference (both add up exactly), equity bet
 TAA row adds its backtest active return, tracking error and IR. By block: active weights and contributions to
 active risk (`risk_budget.csv`, `risk_budget_blocks.csv`).
 
+**Governance (Stage E2, stated policy):** currency (equities unhedged; non-USD bonds hedged), rebalancing ranges
+(equities ±3pp; others ±2pp or ±25% of weight; halfway back when breached; cash flows first) and the review
+cycle (annual; full every 5 years; early-review triggers checked each run). Outputs: `rebalancing_ranges.csv`,
+`rebalancing_example.csv`, `review_triggers.csv`. Rebalancing is not simulated: risk analysis resets monthly.
+
 ### Outputs (dashboard, Phase 1)
 1. **SAA:** the 65/35 reference vs the diversified SAA — expected return, volatility, Sharpe; **efficient frontier**
    (equities + government bonds vs expanded universe with cash capped at 5%, reference and SAA points);

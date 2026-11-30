@@ -19,6 +19,7 @@ from saataa.factors.macro import build_macro_factors
 from saataa.saa.cma import (CASH_METHODS, build_cma, cape_valuation, covariance, dividend_yields, latest_fred,
                             shift_correlation, split_matrix, yahoo_trailing_pe)
 from saataa.saa.diagnostics import near_optimal_range, resampled_weights, simple_rule, te_frontier, unanchored_mvo
+from saataa.saa.governance import drift, rebalance, rebalancing_ranges, review_triggers
 from saataa.saa.hierarchical import block_inputs, build_saa, efficient_frontier
 from saataa.saa.outcomes import annualised, outcome_summary, simulate_real_returns, wealth_fan
 from saataa.saa.stress import equity_crash, factor_scenario, historical_replay
@@ -392,6 +393,33 @@ def main(snapshot_name: str | None = None) -> None:
     block_pts = pd.DataFrame({"vol": np.sqrt(np.diag(Sb.values)) * 100, "expected_return": cash + mub.values},
                              index=Sb.index)
 
+    # Stage E2 governance: rebalancing ranges, a worked rebalancing example, early-review triggers
+    pol = cfg["investor"]["policies"]
+    rb_cfg, main = pol["rebalancing"], next(iter(cfg["profiles"]))
+    saa_b = results[main].blocks
+    ranges = rebalancing_ranges(saa_b, rb_cfg)
+    ex = rb_cfg["example_drift"]
+    drifted = drift(saa_b * 100, ex["block"], ex["move_pp"])
+    trades = rebalance(drifted, saa_b * 100, ranges, rb_cfg["trade_fraction"])
+    rb_example = pd.DataFrame({"saa_weight": saa_b * 100, "lower": ranges["lower"], "upper": ranges["upper"],
+                               "after_drift": drifted, "outside_range": (drifted < ranges["lower"] - 1e-9)
+                               | (drifted > ranges["upper"] + 1e-9), "trade": trades,
+                               "after_rebalance": drifted + trades}).rename_axis("block")
+    prev_path = OUT / "block_weights.csv"
+    previous = None
+    if prev_path.exists():
+        prev = pd.read_csv(prev_path, header=[0, 1], index_col=0)
+        if (main, "SAA") in prev.columns:
+            previous = prev[(main, "SAA")]
+    st_m = results[main].stats
+    triggers = review_triggers(previous, saa_b, {
+        "tracking_error": st_m.loc["Tracking error vs reference", "SAA"] / 100,
+        "te_budget": cfg["stage2"]["risk_anchor"]["max_tracking_error"],
+        "equity_beta": st_m.loc["Equity beta", "SAA"], "reference_beta": st_m.loc["Equity beta", "Reference"]},
+        pol["review"])
+    print("Review triggers:", "; ".join(f"{r.trigger}: {r.value}{' TRIGGERED' if r.triggered else ''}"
+                                        for r in triggers.itertuples()))
+
     sd = np.sqrt(np.diag(cov))
     corr = pd.DataFrame(cov.values / np.outer(sd, sd), index=cov.index, columns=cov.index)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -416,6 +444,9 @@ def main(snapshot_name: str | None = None) -> None:
     pd.concat(tef_rows).to_csv(OUT / "te_frontier.csv", index=False)
     tornado.to_csv(OUT / "tornado.csv", index=False)
     pd.DataFrame(ref_sens).to_csv(OUT / "reference_sensitivity.csv", index=False)
+    ranges.to_csv(OUT / "rebalancing_ranges.csv")
+    rb_example.to_csv(OUT / "rebalancing_example.csv")
+    triggers.to_csv(OUT / "review_triggers.csv", index=False)
     stress.to_csv(OUT / "stress_tests.csv", index=False)
     factor_moves.rename_axis("factor").to_csv(OUT / "stress_factor_moves.csv")
     outcomes.to_csv(OUT / "outcomes.csv", index=False)
@@ -444,7 +475,7 @@ def main(snapshot_name: str | None = None) -> None:
                      "cpi_interpolated_months": cpi_gaps,
                      "history_inflation_mean": float(infl_hist.mean() * 12 * 100),
                      "history_inflation_vol": float(infl_hist.std() * np.sqrt(12) * 100)},
-        "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
+        "policies": pol, "binding": binding, "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
     print(cma[["equilibrium", "conditional", "arith_adjustment", "blended", "blended_real", "volatility"]].round(2)
