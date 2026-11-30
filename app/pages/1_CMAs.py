@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import color_map, header, style
+from common import color_map, header, pal, style
 
 d = header("Capital Market Assumptions",
            "Long-term (about 10-year) expected returns in USD: unconditional (equilibrium) blended with conditional "
@@ -62,7 +62,7 @@ st.plotly_chart(fig, width="stretch")
 st.subheader("Expected return vs risk (blended)")
 fig = go.Figure(go.Scatter(
     x=cma["volatility"] / 100, y=cma["blended"] / 100, mode="markers+text", text=cma["ticker"],
-    textposition="top center", marker=dict(size=10, color=cm["Blended"], line=dict(width=2, color="white")),
+    textposition="top center", marker=dict(size=10, color=cm["Blended"], line=dict(width=2, color=pal()["surface"])),
     customdata=cma[["name"]], hovertemplate="<b>%{customdata[0]}</b><br>Volatility %{x:.1%}<br>"
                                             "Expected return %{y:.2%}<extra></extra>"))
 style(fig, height=420, yfmt=".1%")
