@@ -69,8 +69,29 @@ signals:
   momentum:
     lookback_months: 12              # 12-month relative return / pair volatility
   value:
-    # Value = 5-year reversal (Asness, Moskowitz & Pedersen 2013): minus the relative return over months
-    # t-59..t-12, risk-adjusted. Cheap = has underperformed over the long run (excluding the last year).
+    # Valuation-based value (doc §2.5: the CMAs drive the value signals; decided 2026-12-06, see decisions.md).
+    # Raw value = the SAA's building-block expected excess return of the first leg minus the second (%), rebuilt
+    # each month from data known at the time; scored as a z-score vs its own last 10 years (zscore_window_months).
+    # Inputs (signals.value_inputs): CAPE_EY = Shiller CAPE earnings yield; REAL_10Y = 10Y Treasury - Cleveland
+    # Fed 10Y expected inflation; EXPINF_10Y; BREAKEVEN_10Y; TP_<m> = Kim-Wright term premium at m years;
+    # DY_<ticker> = trailing 12-month distribution yield. A leg given as a mapping is a weighted average.
+    # Decisions not listed have no value signal: credit and HY vs IG (the spread is already their carry signal),
+    # commodities (no free valuation measure), gold (no agreed fair value).
+    lag_months: 1                    # publication delay for CAPE, expected inflation and term premia
+    decisions:
+      eq_vs_govt:      {plus: [CAPE_EY], minus: [REAL_10Y],
+                        note: "CAPE earnings yield (US, Shiller) - real 10Y yield (10Y - Cleveland Fed expected inflation)"}
+      duration:        {plus: [TP_8.5], minus: [TP_2],
+                        note: "Kim-Wright term premium at 8.5Y - at 2Y (the SAA's bond maturities)"}
+      tips_vs_nominal: {plus: [EXPINF_10Y], minus: [BREAKEVEN_10Y],
+                        note: "Cleveland Fed 10Y expected inflation - 10Y breakeven"}
+      us_vs_dmxus:     {plus: {DY_SPY: 1.0}, minus: {DY_VGK: 0.16, DY_EWJ: 0.06},
+                        note: "Dividend yield: US (SPY) - Europe and Japan (VGK, EWJ)"}
+      em_vs_dm:        {plus: {DY_EEM: 1.0}, minus: {DY_SPY: 0.62, DY_VGK: 0.16, DY_EWJ: 0.06},
+                        note: "Dividend yield: EM (EEM) - developed (SPY, VGK, EWJ)"}
+  reversal:
+    # Old value proxy, kept only as a backtest comparison: 5-year reversal (Asness, Moskowitz & Pedersen 2013),
+    # minus the risk-adjusted relative return over months t-59..t-12.
     long_months: 60
     skip_months: 12
   carry:

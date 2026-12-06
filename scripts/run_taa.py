@@ -40,13 +40,17 @@ def main(snapshot_name: str | None = None) -> None:
     # ------------------------------------------------------------------ signals and confidence
     pr = sg.pair_returns(P, returns)
     vol = sg.pair_vol(pr, cfg["signals"]["pair_vol_window_months"])
-    sigs = sg.build_signals(pr, fred, cfg)
+    vin = sg.load_value_inputs(cfg, fred)
+    sigs = sg.build_signals(pr, fred, cfg, vin)
+    rev = sg.reversal_signal(pr, cfg)
     outc = sg.outcomes(pr, vol)
     icc = cfg["ic"]
     ic_wf = {s: walk_forward_ic(v, outc, icc["min_months"], icc["min_obs"]) for s, v in sigs.items()}
     ic_tab = ic_table(sigs, outc)
     macro_z, _ = sg.macro(cfg["signals"]["macro"], fred, pr.index, list(P.index),
                           cfg["signals"]["zscore_window_months"], cfg["signals"]["zscore_min_months"])
+    value_raw, _ = sg.value(cfg["signals"]["value"], vin, pr.index, list(P.index),
+                            cfg["signals"]["zscore_window_months"], cfg["signals"]["zscore_min_months"])
     carry_raw, _ = sg.carry(cfg["signals"]["carry"], fred, pr.index, list(P.index),
                             cfg["signals"]["zscore_window_months"], cfg["signals"]["zscore_min_months"])
 
@@ -118,14 +122,16 @@ def main(snapshot_name: str | None = None) -> None:
     saa = saa_w[(MAIN, "SAA")].reindex(P.columns).fillna(0.0)
     fixed = icc["fixed_ic"]
     variants = {f"{s.title()} only": [s] for s in sg.SIGNALS} | {"Equal-weight blend": list(sg.SIGNALS)}
+    variants["Value, price reversal (old)"] = ["reversal"]
     variants["Full mean-variance sizing"] = None
+    sigs_rev = {**sigs, "reversal": rev}
     for name, use in variants.items():
         if use is None:   # same IC-weighted signals, but correlations also used for sizing
             ics, cfg_v = ic_wf, {**cfg, "sizing": {**cfg["sizing"], "risk_model": "full"}}
         else:
-            ics = {s: pd.Series(fixed if s in use else 0.0, index=returns.index) for s in sg.SIGNALS}
+            ics = {s: pd.Series(fixed if s in use else 0.0, index=returns.index) for s in sigs_rev}
             cfg_v = cfg
-        res = run_overlay(P, returns, pr, sigs, ics, saa, block_of, cfg_v, total=total_for(MAIN))
+        res = run_overlay(P, returns, pr, sigs_rev, ics, saa, block_of, cfg_v, total=total_for(MAIN))
         stats.append({"profile": MAIN, "variant": name,
                       **active_stats(res.net, res.gross, res.turnover, res.te),
                       "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean())})
@@ -138,12 +144,15 @@ def main(snapshot_name: str | None = None) -> None:
     live.to_csv(OUT / "live_decisions.csv", index=False)
     pd.DataFrame(live_w).to_csv(OUT / "live_weights.csv")
     pd.DataFrame(live_b).to_csv(OUT / "live_blocks.csv")
-    ic_tab.to_csv(OUT / "ic_table.csv", index=False)
     pd.DataFrame(ic_wf).rename_axis("date").to_csv(OUT / "ic_history.csv")
     sl = pd.concat({s: v.stack() for s, v in sigs.items()}, names=["signal", "date", "decision"])
     sl.rename("score").reset_index().to_csv(OUT / "signal_history.csv", index=False)
     macro_z.rename_axis("date").to_csv(OUT / "macro_indicators.csv")
     carry_raw.rename_axis("date").to_csv(OUT / "carry_raw.csv")
+    value_raw.rename_axis("date").to_csv(OUT / "value_raw.csv")
+    rev_ic = ic_table({"reversal": rev}, outc)
+    ic_tab = pd.concat([ic_tab, rev_ic.assign(signal="value (old: price reversal)")], ignore_index=True)
+    ic_tab.to_csv(OUT / "ic_table.csv", index=False)
     pd.DataFrame(stats).to_csv(OUT / "backtest_stats.csv", index=False)
     pd.concat(rets).rename_axis("date").to_csv(OUT / "backtest_returns.csv")
     pd.concat(contrib).rename_axis("decision").to_csv(OUT / "backtest_contrib.csv")
@@ -169,6 +178,7 @@ def main(snapshot_name: str | None = None) -> None:
         "overlay_example": cfg.get("overlay_example") or {},
         "overlay": cfg.get("overlay") or {},
         "carry_notes": {k: v["note"] for k, v in cfg["signals"]["carry"].items()},
+        "value_notes": {k: v["note"] for k, v in cfg["signals"]["value"]["decisions"].items()},
         "macro_names": {k: v["name"] for k, v in cfg["signals"]["macro"]["indicators"].items()},
         "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }

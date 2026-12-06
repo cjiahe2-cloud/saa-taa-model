@@ -5,8 +5,8 @@ practitioner process: start from a simple reference portfolio, expand the univer
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
 
-**Status:** SAA complete. TAA in progress (signals, backtest and total active-risk limit built; value and macro signals being
-aligned with the source framework, then a review).
+**Status:** SAA complete. TAA in progress (signals, backtest, total active-risk limit and valuation-based value signal built;
+eight-indicator macro signal next, then a review).
 
 **Live dashboard: [saa-taa-model.streamlit.app](https://saa-taa-model-l6h6rsmunrshpjaksi4yaj.streamlit.app)**
 (free hosting: if the app has been idle, click the wake-up button and allow about a minute to start).
@@ -34,7 +34,7 @@ An institutional-style portfolio optimiser, built in Python (NumPy, SciPy, panda
   investment-committee [paper](docs/saa-paper.md) generated from the outputs.
 
 Also: a tactical layer (IC-weighted signals, risk-budgeted tilts, walk-forward backtest), a Streamlit dashboard and
-77 unit tests.
+79 unit tests.
 
 ## Roadmap
 
@@ -170,7 +170,11 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
    developed, duration (7-10Y vs 1-3Y), TIPS vs nominals, high yield vs investment grade.
 2. **Four signals**, scored in standard deviations:
    - *Momentum:* 12-month relative return divided by its volatility.
-   - *Value:* 5-year reversal.
+   - *Value:* how cheap the first leg looks vs the second, using the SAA's own building blocks rebuilt each
+     month, compared with its own last 10 years. Equities vs bonds: CAPE earnings yield − real bond yield;
+     duration: term premium (7-10Y vs 1-3Y); TIPS: expected inflation − breakeven; US vs ex-US and EM vs
+     developed: dividend yields. Credit is left to carry (its spread is both), commodities and gold have no
+     valuation measure.
    - *Carry:* yield advantage vs its own history (FRED), where free history exists.
    - *Macro:* a four-indicator composite of growth (CFNAI), inflation momentum (CPI), financial conditions (NFCI)
      and risk sentiment (VIX), lagged for publication delay.
@@ -191,15 +195,20 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 
 | Portfolio | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---|---|---|---|
-| 65/35 SAA + TAA | +0.65% | 1.40% | 0.46 | 58% |
+| 65/35 SAA + TAA | +0.66% | 1.38% | 0.48 | 58% |
 
 **What this shows:**
-- **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
-  and 5-year reversal (value) *lost* money over this period (IR −0.3).
-- **Weighting by IC matters more than adding signals.** An equal-weight blend of all four signals earns an IR of
-  about 0.08, because value cancels momentum. Walk-forward IC weighting learns to drop value without hindsight
-  (its IC has been negative since the 1990s) and earns an IR of 0.46.
-- **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives a similar IR (0.48), but
+- **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive and macro is flat.
+- **Value: built from valuations, it no longer loses money, but it has no edge either.** The valuation-based
+  signal (design fixed before the first run) has an IR of −0.03 on its own, against −0.34 for the old 5-year
+  price reversal. It worked until 2007 (walk-forward IC about +0.07), broke in 2008, when cheap assets got
+  cheaper, and has been near zero since. Today its IC is slightly negative, so it gets no weight. By decision:
+  US vs ex-US dividend yields work (IC +0.19), duration is mildly positive, TIPS vs nominals is negative (as are
+  its carry and macro signals).
+- **IC weighting protects against a bad signal.** With the old reversal, an equal-weight blend earned an IR of
+  0.08 because value cancelled momentum; IC weighting dropped it without hindsight. With valuation-based value,
+  equal weights and IC weights both earn 0.48: the signals no longer fight.
+- **Risk budgeting vs full mean-variance.** Letting correlations size the positions gives the same IR (0.48), but
   it treats correlated views as substitutes and concentrates in a few positions. Without the sign
   rule it would even take positions against their own signal as hedges. Risk budgeting keeps every view visible
   and is easier to explain to an investment committee.
@@ -262,6 +271,9 @@ app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs,
   spread as a proxy for the sovereign spread.
 - Currency hedging costs, fees and taxes are not modelled.
 - Expected returns are long-term assumptions, not forecasts of actual results.
-- TAA: macro data uses today's vintage (CFNAI is revised), and only a one-month publication lag is applied.
+- TAA: macro data uses today's vintage (CFNAI is revised), and only a one-month publication lag is applied. The
+  value signal uses US CAPE as a proxy for global equities, and model estimates (Kim-Wright term premium,
+  Cleveland Fed expected inflation) in today's version; its dividend-yield pairs have only about 10 years of
+  backtest after the z-score window.
   Equity and commodity carry are missing because there is no free history. The macro sign map is a prior, not
   fitted.
