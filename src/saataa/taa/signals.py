@@ -1,6 +1,9 @@
 """TAA decisions and signals: momentum, value, carry and a macro composite, each scored in standard-deviation units.
 
-Every signal at month-end t uses only data available at t (macro data lagged by its publication delay).
+Every signal at month-end t uses only data available at t (macro and valuation data lagged by their publication
+delay). Value is valuation-based (doc §2.5): the SAA's building-block expected excess return of the first leg minus
+the second, rebuilt each month, compared with its own last 10 years. The old 5-year price reversal (`reversal`)
+is kept only as a backtest comparison.
 """
 from __future__ import annotations
 
@@ -87,10 +90,54 @@ def momentum(pr: pd.DataFrame, vol: pd.DataFrame, lookback: int) -> pd.DataFrame
     return _sum_window(pr, 0, lookback) / (vol * np.sqrt(lookback / 12))
 
 
-def value(pr: pd.DataFrame, vol: pd.DataFrame, long_months: int, skip_months: int) -> pd.DataFrame:
-    """Long-run reversal: minus the risk-adjusted relative return over t-long+1 .. t-skip."""
+def reversal(pr: pd.DataFrame, vol: pd.DataFrame, long_months: int, skip_months: int) -> pd.DataFrame:
+    """Old value proxy, 5-year reversal: minus the risk-adjusted relative return over t-long+1 .. t-skip."""
     n = long_months - skip_months
     return -_sum_window(pr, skip_months, long_months) / (vol * np.sqrt(n / 12))
+
+
+def _leg(spec, inputs: dict[str, pd.Series], index: pd.DatetimeIndex) -> pd.Series:
+    """Weighted average of input series for one leg; a list means equal weights. NaN unless all are available."""
+    w = {k: 1.0 for k in spec} if isinstance(spec, list) else {k: float(v) for k, v in spec.items()}
+    if not w:
+        return pd.Series(0.0, index=index)
+    x = sum(inputs[k].reindex(index) * v for k, v in w.items())
+    return x / sum(w.values())
+
+
+def value_inputs(fred: dict[str, pd.Series], cape: pd.Series, dist: pd.DataFrame, lag: int) -> dict[str, pd.Series]:
+    """Valuation building blocks (%, month-end), as known at each month-end.
+
+    CAPE_EY: Shiller CAPE earnings yield (100 / CAPE); REAL_10Y: 10Y Treasury - Cleveland Fed 10Y expected inflation;
+    EXPINF_10Y: expected inflation; BREAKEVEN_10Y: 10Y breakeven; TP_<m>: Kim-Wright term premium at m years
+    (linear interpolation, as in the SAA); DY_<ticker>: trailing 12-month distribution yield (unadjusted price).
+    CAPE, expected inflation and term premia are lagged `lag` months for publication delay.
+    """
+    me = lambda x: x.resample("ME").last()      # noqa: E731
+    expinf = me(fred["EXPINF10YR"]).shift(lag)
+    out = {"CAPE_EY": (100 / me(cape)).shift(lag),
+           "REAL_10Y": me(fred["DGS10"]) - expinf,
+           "EXPINF_10Y": expinf,
+           "BREAKEVEN_10Y": me(fred["T10YIE"])}
+    tp = {m: me(fred["THREEFYTP10" if m == 10 else f"THREEFYTP{m}"]).shift(lag) for m in range(1, 11)}
+    for m in (2, 8.5):
+        lo, hi = int(np.floor(m)), int(np.ceil(m))
+        out[f"TP_{m:g}"] = tp[lo] if lo == hi else tp[lo] + (tp[hi] - tp[lo]) * (m - lo)
+    for t in sorted({c.split("|")[0] for c in dist.columns}):
+        div, px = dist[f"{t}|div"], dist[f"{t}|close"]
+        ttm = div.rolling(12, min_periods=12).sum().where(px.notna().rolling(12, min_periods=12).sum() == 12)
+        out[f"DY_{t}"] = 100 * ttm / px
+    return out
+
+
+def value(value_cfg: dict, inputs: dict[str, pd.Series], index: pd.DatetimeIndex, decisions: list[str],
+          window: int, min_periods: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Valuation gap of first over second leg (expected excess return, %), and its z-score vs its own history."""
+    raw = pd.DataFrame(np.nan, index=index, columns=decisions)
+    for k, spec in value_cfg["decisions"].items():
+        if k in decisions:
+            raw[k] = _leg(spec["plus"], inputs, index) - _leg(spec["minus"], inputs, index)
+    return raw, zscore(raw, window, min_periods)
 
 
 def carry(carry_cfg: dict, fred: dict[str, pd.Series], index: pd.DatetimeIndex, decisions: list[str],
@@ -143,7 +190,8 @@ def macro(macro_cfg: dict, fred: dict[str, pd.Series], index: pd.DatetimeIndex, 
     return z, out
 
 
-def build_signals(pr: pd.DataFrame, fred: dict[str, pd.Series], cfg: dict) -> dict[str, pd.DataFrame]:
+def build_signals(pr: pd.DataFrame, fred: dict[str, pd.Series], cfg: dict,
+                  vinputs: dict[str, pd.Series]) -> dict[str, pd.DataFrame]:
     """All four signal panels (month x decision), clipped to +/- clip."""
     s = cfg["signals"]
     vol = pair_vol(pr, s["pair_vol_window_months"])
@@ -151,11 +199,19 @@ def build_signals(pr: pd.DataFrame, fred: dict[str, pd.Series], cfg: dict) -> di
     zw, zm = s["zscore_window_months"], s["zscore_min_months"]
     out = {
         "momentum": momentum(pr, vol, s["momentum"]["lookback_months"]),
-        "value": value(pr, vol, s["value"]["long_months"], s["value"]["skip_months"]),
+        "value": value(s["value"], vinputs, pr.index, decisions, zw, zm)[1],
         "carry": carry(s["carry"], fred, pr.index, decisions, zw, zm)[1],
         "macro": macro(s["macro"], fred, pr.index, decisions, zw, zm)[1],
     }
     return {k: v.clip(-s["clip"], s["clip"]) for k, v in out.items()}
+
+
+def reversal_signal(pr: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """The old value proxy (5-year reversal), clipped: backtest comparison only."""
+    s = cfg["signals"]
+    vol = pair_vol(pr, s["pair_vol_window_months"])
+    r = s["reversal"]
+    return reversal(pr, vol, r["long_months"], r["skip_months"]).clip(-s["clip"], s["clip"])
 
 
 def outcomes(pr: pd.DataFrame, vol: pd.DataFrame) -> pd.DataFrame:
@@ -163,11 +219,20 @@ def outcomes(pr: pd.DataFrame, vol: pd.DataFrame) -> pd.DataFrame:
     return pr.shift(-1) / (vol / np.sqrt(12))
 
 
+def load_value_inputs(cfg: dict, fred: dict[str, pd.Series], refresh: bool = False) -> dict[str, pd.Series]:
+    """Valuation inputs for the value signal: FRED (already loaded), Shiller CAPE and ETF distributions."""
+    tickers = sorted({k[3:] for spec in cfg["signals"]["value"]["decisions"].values()
+                      for leg in (spec["plus"], spec["minus"]) for k in leg if k.startswith("DY_")})
+    dist = sources.yahoo_distributions(tickers, refresh=refresh)
+    dist = dist[[c for c in dist.columns if c.split("|")[0] in tickers]]
+    return value_inputs(fred, sources.shiller_cape(refresh=refresh), dist, cfg["signals"]["value"]["lag_months"])
+
+
 def load_fred(cfg: dict, refresh: bool = False) -> dict[str, pd.Series]:
-    """FRED series used by the TAA signals (carry and macro), plus realised CPI inflation lagged one month."""
+    """FRED series used by the TAA signals (carry, macro and value), plus realised CPI inflation lagged one month."""
     ids = {s for spec in cfg["signals"]["carry"].values() for s in spec["plus"] + spec["minus"]}
     ids |= {spec["series"] for spec in cfg["signals"]["macro"]["indicators"].values()}
-    ids |= {"CPIAUCSL"}
+    ids |= {"CPIAUCSL", "DGS10", "EXPINF10YR", "T10YIE", "THREEFYTP10"} | {f"THREEFYTP{m}" for m in range(1, 10)}
     ids.discard("CPI_YOY")
     fred = {}
     for s in sorted(ids):

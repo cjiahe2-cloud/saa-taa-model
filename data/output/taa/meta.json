@@ -3,7 +3,7 @@
   "as_of": "2026-10-31",
   "ic_used": {
     "momentum": 0.08752138070920994,
-    "value": -0.05547007287954232,
+    "value": -0.009610917113626468,
     "carry": 0.007873451379603774,
     "macro": 0.029519390683149654
   },
@@ -34,11 +34,18 @@
     "tips_vs_nominal": "Realised inflation - 10Y breakeven",
     "hy_vs_ig": "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"
   },
+  "value_notes": {
+    "eq_vs_govt": "CAPE earnings yield (US, Shiller) - real 10Y yield (10Y - Cleveland Fed expected inflation)",
+    "duration": "Kim-Wright term premium at 8.5Y - at 2Y (the SAA's bond maturities)",
+    "tips_vs_nominal": "Cleveland Fed 10Y expected inflation - 10Y breakeven",
+    "us_vs_dmxus": "Dividend yield: US (SPY) - Europe and Japan (VGK, EWJ)",
+    "em_vs_dm": "Dividend yield: EM (EEM) - developed (SPY, VGK, EWJ)"
+  },
   "macro_names": {
     "growth": "Growth (Chicago Fed National Activity Index, 3m avg)",
     "inflation": "Inflation momentum (6m change in CPI inflation)",
     "fin_conditions": "Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)",
     "risk_sentiment": "Risk sentiment (VIX, 3m change; up = more fear)"
   },
-  "generated": "2026-12-06 20:56"
+  "generated": "2026-12-06 21:06"
 }

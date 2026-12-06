@@ -47,8 +47,10 @@ Each leg uses the SAA's own within-block split.
 
 **2. Signals**, each scored in standard deviations:
 - *Momentum:* the pair's 12-month relative return divided by its volatility.
-- *Value:* 5-year reversal, i.e. minus the relative return from 5 years ago to 1 year ago. Long-run losers
-  are treated as cheap.
+- *Value:* how cheap the first leg looks vs the second on the SAA's own building blocks (rebuilt each month),
+  compared with its own last 10 years. Equities vs bonds: CAPE earnings yield − real bond yield; duration:
+  term premium; TIPS: expected inflation − breakeven; US vs ex-US and EM vs developed: dividend yields. Blank
+  where there is no valuation measure (commodities, gold) or where it equals carry (credit spreads).
 - *Carry:* the first leg's yield advantage, compared with its own last 10 years. Available only where there
   is free history, e.g. the credit spread or the 10Y-2Y slope.
 - *Macro:* four FRED indicators (growth, inflation momentum, financial conditions, VIX). Each decision maps
@@ -212,3 +214,6 @@ with st.expander("Table view"):
                                    **{s.title(): "{:+.2f}" for s in SIGNALS}}, na_rep="–"), width="stretch")
     notes = m["carry_notes"]
     st.caption("Carry definitions: " + " · ".join(f"{names[k]}: {v}" for k, v in notes.items()) + ".")
+    vnotes = m.get("value_notes", {})
+    if vnotes:
+        st.caption("Value definitions: " + " · ".join(f"{names[k]}: {v}" for k, v in vnotes.items()) + ".")

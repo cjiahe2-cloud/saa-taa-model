@@ -200,7 +200,8 @@ leg's weight must be available).
 | Signal | Definition | Coverage |
 |---|---|---|
 | Momentum | 12-month relative return / pair volatility (36m) | all |
-| Value | Minus the relative return over months t-59..t-12, risk-adjusted (5-year reversal, Asness-Moskowitz-Pedersen) | all |
+| Value (since 2026-12-06) | Building-block expected excess return, first leg − second, z-scored vs its own 10 years (doc §2.5: CMAs drive value). Equities vs bonds: CAPE earnings yield − (10Y − Cleveland Fed expected inflation); duration: Kim-Wright term premium 8.5Y − 2Y; TIPS: expected inflation − 10Y breakeven; US vs ex-US, EM vs DM: trailing 12-month dividend yields (SPY, VGK, EWJ, EEM). CAPE, expected inflation and term premia lagged 1 month | 5 of 9 |
+| Value, old (comparison only) | Minus the relative return over months t-59..t-12, risk-adjusted (5-year reversal, Asness-Moskowitz-Pedersen) | all |
 | Carry | Yield advantage of the long leg, z-scored vs its own 10 years: Baa−10Y (credit), −10Y (gold), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG) | 5 of 9 |
 | Macro | Sign-mapped mean of four z-scored indicators: CFNAI 3m avg (lag 1m), 6m change in CPI inflation (lag 1m), NFCI 3m change, VIX 3m change | all |
 
@@ -243,6 +244,9 @@ carry signals.
   but it spreads risk across views instead of concentrating in two. Full mean-variance is kept as a variant.
 - **Finding:** momentum carries the TAA. Value (5-year reversal) has had a negative IC since the 1990s, and IC
   weighting drops it without hindsight. An equal-weight blend of all four signals earns an IR of only about 0.08.
+- **Value rebuilt from valuations (2026-12-06, design fixed before the run):** IR −0.03 alone (old reversal
+  −0.34). Walk-forward IC about +0.07 until 2007, then near zero after 2008; slightly negative today, so no live
+  weight. Equal-weight blend 0.48 = IC-weighted 0.48: the signals no longer conflict.
 - **Known limitations:** macro data is today's vintage (revisions are not modelled); the sign map is a prior; the
   design was chosen on the same history it is tested on.
 

@@ -51,7 +51,8 @@ st.plotly_chart(fig, width="stretch")
 # ---------------------------------------------------------------- signal comparison
 st.divider()
 st.subheader("Do the signals diversify each other?")
-VARIANTS = [f"{s.title()} only" for s in SIGNALS] + ["Equal-weight blend", "Full mean-variance sizing", MAIN]
+VARIANTS = [f"{s.title()} only" for s in SIGNALS] + ["Value, price reversal (old)", "Equal-weight blend",
+                                                    "Full mean-variance sizing", MAIN]
 vcm = color_map(VARIANTS)
 left, right = st.columns([1, 1], gap="large")
 with left:
@@ -82,8 +83,9 @@ with right:
         f"Single-signal and equal-weight variants use a fixed IC of {cfg['ic']['fixed_ic']}, so every signal "
         f"trades. Average correlation between the single-signal active returns: **{avg_corr:.2f}**. "
         "*Full mean-variance sizing* uses the same signals but also lets correlations set the positions. "
-        "Equal weighting dilutes momentum with a value signal that has not worked. Weighting by "
-        "walk-forward IC learns this without hindsight.")
+        "*Value* is valuation-based (the SAA's building blocks vs their own 10-year norm); the old 5-year price "
+        "reversal is shown for comparison. With the old value signal, an equal-weight blend earned an IR of only "
+        "0.08 because it cancelled momentum; weighting by walk-forward IC dropped it without hindsight.")
 
 # ---------------------------------------------------------------- confidence (IC)
 st.divider()
@@ -106,12 +108,13 @@ with c1:
 with c2:
     it = t["ic_table"]
     cols = order + ["All decisions"]
-    piv = it.pivot(index="signal", columns="decision", values="ic").reindex(index=SIGNALS, columns=cols)
-    n = it.pivot(index="signal", columns="decision", values="n").reindex(index=SIGNALS, columns=cols)
+    rows = SIGNALS + [r for r in it["signal"].unique() if r not in SIGNALS]
+    piv = it.pivot(index="signal", columns="decision", values="ic").reindex(index=rows, columns=cols)
+    n = it.pivot(index="signal", columns="decision", values="n").reindex(index=rows, columns=cols)
     xl = [names.get(k, k) for k in cols]
     text = [[("" if pd.isna(v) else f"{v:+.2f}") for v in row] for row in piv.values]
     fig = go.Figure(go.Heatmap(
-        z=piv.values, x=xl, y=[s.title() for s in SIGNALS], zmin=-0.15, zmax=0.15, text=text,
+        z=piv.values, x=xl, y=[r[0].upper() + r[1:] for r in rows], zmin=-0.15, zmax=0.15, text=text,
         texttemplate="%{text}", customdata=n.values, xgap=2, ygap=2,
         colorscale=[[0, P["div"][0]], [0.5, P["div"][1]], [1, P["div"][2]]],
         colorbar=dict(thickness=10, len=0.8, tickfont=dict(color=P["muted"])),
