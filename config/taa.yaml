@@ -1,9 +1,14 @@
 # Phase 2 — Tactical Asset Allocation settings (see SPEC.md, "Phase 2").
-# TAA = tilts around the SAA (Phase 1 output). Each decision is a long/short pair; signals score it, the
-# information coefficient (IC) sets confidence, and a tracking-error budget sizes the positions (doc §2.2, Stage 2).
+# TAA = tilts around the SAA (Phase 1 output). Each decision is a pair: overweight the first leg, funded by an
+# underweight of the second. Signals score it, the information coefficient (IC) sets confidence, and a
+# tracking-error budget sizes the positions (doc §2.2, Stage 2).
+# Long-only and unlevered: no short positions, no derivatives, no leverage. An asset can be underweighted at most
+# down to zero, and every tilt is self-funded, so weights always sum to 100%.
 
 # ---------------------------------------------------------------------------------------------
-# Decisions: long leg vs short leg. Legs are asset weights inside the leg (renormalised to 1).
+# Decisions: `long` = the leg overweighted when the position is positive, `short` = the leg that funds it
+# (underweighted; never sold short). A negative position reverses the two. Legs are asset weights inside the leg
+# (renormalised to 1).
 #   level: between = moves block weights; within = moves weights inside one block
 # ---------------------------------------------------------------------------------------------
 decisions:
@@ -69,7 +74,7 @@ signals:
     long_months: 60
     skip_months: 12
   carry:
-    # Yield advantage of the long leg over the short leg (FRED, %). Decisions not listed have no free carry
+    # Yield advantage of the first leg over the second (FRED, %). Decisions not listed have no free carry
     # history (equity dividend yields, commodity roll yields) and use the other signals only.
     credit_vs_govt:  {plus: [DBAA], minus: [DGS10], note: "Baa yield - 10Y Treasury (credit spread)"}
     gold_vs_govt:    {plus: [], minus: [DGS10], note: "Gold earns no yield: minus the 10Y Treasury yield"}
@@ -78,7 +83,7 @@ signals:
     hy_vs_ig:        {plus: [DBAA], minus: [DAAA], note: "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"}
   macro:
     # Simplified macro composite (four indicators instead of the doc's eight). Each indicator is z-scored, then
-    # mapped to decisions with an economic sign (+1 = indicator high favours the long leg). lag = months of
+    # mapped to decisions with an economic sign (+1 = indicator high favours the first leg). lag = months of
     # publication delay applied so the backtest only uses data that was public at the time.
     indicators:
       growth:
@@ -128,7 +133,11 @@ ic:
 # ---------------------------------------------------------------------------------------------
 sizing:
   risk_model: diagonal               # diagonal = risk budgeting (stand-alone risk ~ IC x score); full = mean-variance
-  tracking_error: 0.02               # annual, vs the SAA
+  tracking_error: 0.02               # annual, vs the SAA (the TAA's own budget)
+  # Total active-risk limit (governance, decided 2026-12-06): ex-ante tracking error of the live portfolio
+  # (SAA + TAA) vs the reference, on the SAA's CMA covariance. The SAA keeps its own 2% budget vs the reference;
+  # if the total would breach this limit, all TAA tilts are scaled down pro rata. The SAA is never changed.
+  total_active_risk: 0.03
   full_budget_score: 0.75
   max_position: 0.05                 # |position| per decision (and its sign must match its signal)
   max_active_block: 0.05             # |TAA - SAA| per block
@@ -146,3 +155,14 @@ backtest:
 #   example: eq_vs_govt: {score_adjust: -0.5, rationale: "Election risk not in the data", date: 2026-11-01}
 # ---------------------------------------------------------------------------------------------
 overlay: {}
+
+# Illustrative overlay (worked example of the committee process). Shown in the dashboard as a what-if next to the
+# live tilts; NEVER applied to the live allocation or the backtest. Not a view held by the model's author.
+overlay_example:
+  eq_vs_govt:
+    score_adjust: -0.5
+    rationale: >-
+      Illustrative only. The value signal (5-year reversal) currently scores equities vs government bonds at
+      about -2 sd, but has no weight because its IC is negative. A committee could judge that equity valuations
+      are stretched beyond what momentum reflects, and trim the systematic score by half a standard deviation.
+    date: 2026-12-06

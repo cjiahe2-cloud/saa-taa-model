@@ -10,6 +10,13 @@
                           so correlations do not turn one decision into a hedge for another;
      full               = full mean-variance (correlations used for sizing too).
    The tracking-error limit always uses the full covariance.
+4. Total active-risk limit (governance): the SAA's own active risk (SAA - reference) plus the TAA tilts must stay
+   within a total tracking-error limit vs the reference, measured on the SAA's CMA covariance. If the tilts
+   would breach it, all of them are scaled down by the same factor (the SAA is never changed). Scaling towards
+   zero keeps every other limit, the long-only rule and the sign of each view.
+
+Long-only and unlevered throughout: a decision is an overweight of one leg funded by an underweight of the other,
+never a short position, and no asset can be underweighted by more than its SAA weight.
 """
 from __future__ import annotations
 
@@ -25,10 +32,12 @@ class Tilt:
     score: pd.Series          # combined score per decision (std-dev units)
     ic: pd.Series             # combined IC per decision
     alpha: pd.Series          # expected active return per unit position (annual, decimal)
-    position: pd.Series       # active position per decision (long leg +a, short leg -a)
+    position: pd.Series       # active position per decision (overweight first leg +a, underweight second -a)
     active: pd.Series         # active asset weights = P' a
     te: float                 # ex-ante tracking error (annual, decimal)
     risk_share: pd.Series     # share of tracking-error variance per decision
+    total_te: float = np.nan  # total active risk vs the reference (SAA + TAA), on the SAA's CMA covariance
+    scale: float = 1.0        # factor applied to the tilts by the total active-risk limit (1 = not binding)
 
 
 def combine(scores: dict[str, pd.Series], ics: dict[str, float]) -> tuple[pd.Series, pd.Series]:
@@ -90,3 +99,29 @@ def size_positions(score: pd.Series, ic: pd.Series, cov: pd.DataFrame, P: pd.Dat
     al = zero.copy()
     al[ks] = alpha
     return Tilt(score, ic, al, pos, pd.Series(Pk.T @ a, index=P.columns), float(np.sqrt(var)), rs)
+
+
+def total_limit_scale(tilt: pd.Series, base: pd.Series, cov: pd.DataFrame, limit: float) -> float:
+    """Largest k in [0, 1] with TE(base + k x tilt) <= limit.
+
+    tilt: TAA active asset weights (TAA - SAA); base: the SAA's active weights (SAA - reference); cov: the SAA's
+    CMA covariance (annual decimals). k = 0 if the SAA alone is above the limit (no room for tilts).
+    """
+    x = tilt.reindex(cov.index).fillna(0.0).values
+    d = base.reindex(cov.index).fillna(0.0).values
+    S = cov.values
+    a, b, c = x @ S @ x, 2 * d @ S @ x, d @ S @ d - limit ** 2
+    if a + b + c <= 0:                       # k = 1 fits
+        return 1.0
+    if c >= 0 or a <= 0:
+        return 0.0
+    return float(min(1.0, max(0.0, (-b + np.sqrt(b * b - 4 * a * c)) / (2 * a))))
+
+
+def apply_total_limit(t: Tilt, base: pd.Series, cov: pd.DataFrame, limit: float) -> Tilt:
+    """Scale the tilts so total active risk vs the reference stays within `limit` (see module docstring, 4)."""
+    k = total_limit_scale(t.active, base, cov, limit)
+    act = t.active * k
+    tot = (base.reindex(cov.index).fillna(0.0) + act.reindex(cov.index).fillna(0.0)).values
+    return Tilt(t.score, t.ic, t.alpha, t.position * k, act, t.te * k, t.risk_share,
+                float(np.sqrt(tot @ cov.values @ tot)), k)

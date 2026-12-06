@@ -155,6 +155,9 @@ def _load_taa(stamp: float):
         "contrib": rd("backtest_contrib.csv"),
         "pos": rd("backtest_positions.csv", parse_dates=["date"]),
         "te": rd("backtest_te.csv", parse_dates=["date"]),
+        "overlay_ex": rd("overlay_example.csv") if (TAA_OUT / "overlay_example.csv").exists() else None,
+        "overlay_ex_blocks": (rd("overlay_example_blocks.csv", index_col=0)
+                              if (TAA_OUT / "overlay_example_blocks.csv").exists() else None),
     }
 
 

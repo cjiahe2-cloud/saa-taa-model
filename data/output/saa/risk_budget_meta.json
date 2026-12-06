@@ -1,9 +1,10 @@
 {
   "saa_generated": "2026-11-30 13:58",
-  "taa_generated": "2026-11-30 14:01",
+  "taa_generated": "2026-12-06 20:56",
   "covariance": "SAA CMA covariance (2016-11 to 2026-10 (50%) + 2006-11 to 2026-10 (50%))",
   "te_budgets": {
     "SAA decisions (SAA - reference)": 0.02,
-    "TAA tilts (TAA - SAA)": 0.02
+    "TAA tilts (TAA - SAA)": 0.02,
+    "Total (live portfolio)": 0.03
   }
 }

@@ -8,7 +8,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("Tactical Asset Allocation",
            "Tilts around the SAA: momentum, value, carry and macro signals, weighted by their information "
            "coefficient and sized within a 2% tracking-error budget. Model output is hypothetical.")
-st.info("**Work in progress.** The TAA signals and backtest are built; the total active-risk budget and an independent review are still to come. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA signals, backtest and risk limits are built. The value and macro signals are being aligned with the source framework, then the TAA will be reviewed. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -22,20 +22,25 @@ sz = cfg["sizing"]
 
 # ---------------------------------------------------------------- KPI row
 bt = t["stats"].query("profile == @p and variant == 'IC-weighted (walk-forward)'").iloc[0]
-c = st.columns(4)
-c[0].metric("Ex-ante tracking error", f"{m['live_te'][p]:.2%}", delta=f"budget {m['te_budget']:.0%}",
+c = st.columns(5)
+c[0].metric("TAA tracking error vs SAA", f"{m['live_te'][p]:.2%}", delta=f"budget {m['te_budget']:.0%}",
             delta_color="off", delta_arrow="off")
-c[1].metric("Active positions", f"{int((live['position'].abs() > 1e-4).sum())} of {len(order)}")
-c[2].metric("Backtest active return (net)", f"{bt['Active return (net)']:+.2%}",
+c[1].metric("Total active risk vs reference", f"{m['live_total_te'][p]:.2%}",
+            delta=f"limit {m['total_active_risk_limit']:.0%}" + ("" if m["live_total_scale"][p] >= 1 - 1e-9
+                                                               else f", tilts scaled ×{m['live_total_scale'][p]:.2f}"),
+            delta_color="off", delta_arrow="off")
+c[2].metric("Active positions", f"{int((live['position'].abs() > 1e-4).sum())} of {len(order)}")
+c[3].metric("Backtest active return (net)", f"{bt['Active return (net)']:+.2%}",
             delta=f"{bt['Start']} to {bt['End']}", delta_color="off", delta_arrow="off")
-c[3].metric("Backtest information ratio", f"{bt['Information ratio (net)']:.2f}",
+c[4].metric("Backtest information ratio", f"{bt['Information ratio (net)']:.2f}",
             delta=f"hit rate {bt['Hit rate']:.0%}", delta_color="off", delta_arrow="off")
 st.caption(f"Signals as of **{m['as_of']}**. Backtest: walk-forward, net of {cfg['backtest']['cost_bps']}bp "
            "one-way costs; see *TAA Backtest*.")
 
 with st.expander("How the TAA works", expanded=False):
     st.markdown(f"""
-**1. Decisions.** Nine long/short pairs. Four move weight *between* blocks (equities vs government bonds,
+**1. Decisions.** Nine pairs: overweight one leg, funded by underweighting the other. The portfolio stays
+long-only and unlevered (no short positions, derivatives or leverage). Four move weight *between* blocks (equities vs government bonds,
 credit vs government bonds, commodities vs equities, gold vs government bonds). Five move weight *within* blocks
 (US vs developed ex-US, EM vs developed, duration, TIPS vs nominals, high yield vs investment grade).
 Each leg uses the SAA's own within-block split.
@@ -44,7 +49,7 @@ Each leg uses the SAA's own within-block split.
 - *Momentum:* the pair's 12-month relative return divided by its volatility.
 - *Value:* 5-year reversal, i.e. minus the relative return from 5 years ago to 1 year ago. Long-run losers
   are treated as cheap.
-- *Carry:* the long leg's yield advantage, compared with its own last 10 years. Available only where there
+- *Carry:* the first leg's yield advantage, compared with its own last 10 years. Available only where there
   is free history, e.g. the credit spread or the 10Y-2Y slope.
 - *Macro:* four FRED indicators (growth, inflation momentum, financial conditions, VIX). Each decision maps
   them with an economic sign. Macro data is lagged one month for its publication delay.
@@ -58,8 +63,14 @@ Each decision gets risk in proportion to IC × score, so stronger and more relia
 Limits: {sz['tracking_error']:.0%} tracking error vs the SAA, at most ±{sz['max_position']:.0%} per position,
 ±{sz['max_active_block']:.0%} per block and asset, long-only. A position never goes against its own signal.
 
-**5. Discretionary overlay.** Investment-committee adjustments to a decision's score (`config/taa.yaml`),
-applied to the live tilts only, never to the backtest. Current entries: {len(m['overlay'])}.
+**5. Risk limits by layer.** SAA: {sz['tracking_error']:.0%} tracking error vs the reference. TAA:
+{sz['tracking_error']:.0%} vs the SAA. Total (SAA + TAA) vs the reference: at most {sz['total_active_risk']:.0%},
+on the SAA's CMA covariance. If the tilts would breach it, they are all scaled down by the same factor; the SAA
+is never changed.
+
+**6. Discretionary overlay.** Investment-committee adjustments to a decision's score (`config/taa.yaml`),
+applied to the live tilts only, never to the backtest. Entries in force: {len(m['overlay'])}. A worked,
+illustrative example is shown below the block weights.
 """)
 
 st.divider()
@@ -80,7 +91,7 @@ with left:
     fig.add_vline(x=0, line_color=P["muted"], line_width=1)
     style(fig, height=380)
     lim = sz["max_position"]
-    fig.update_xaxes(tickformat="+.0%", range=[-lim * 1.15, lim * 1.15], title="Long first asset / short second")
+    fig.update_xaxes(tickformat="+.0%", range=[-lim * 1.15, lim * 1.15], title="Overweight first leg / underweight second")
     fig.update_yaxes(autorange="reversed")
     st.plotly_chart(fig, width="stretch")
     st.caption("Positive = overweight the first-named leg and underweight the second by the same amount. "
@@ -146,6 +157,37 @@ with c2:
     st.caption(f"Each asset stays within ±{sz['max_active_asset']:.0%} of the SAA and never goes below zero. "
                "Credit tilts are small because the SAA holds little credit: you cannot underweight what you do "
                "not own.")
+
+# ---------------------------------------------------------------- overlay worked example (what-if only)
+ex, exb = t.get("overlay_ex"), t.get("overlay_ex_blocks")
+if ex is not None and exb is not None:
+    st.divider()
+    st.subheader("Discretionary overlay: worked example")
+    st.caption("Illustrative only. This shows how an investment-committee adjustment would flow through the "
+               "sizing. It is **not** applied to the live tilts above or to the backtest.")
+    exo = ex.query("profile == @p").set_index("decision")
+    spec = m.get("overlay_example") or {}
+    for k, v in spec.items():
+        st.markdown(f"**{names[k]}: score {v['score_adjust']:+.1f} sd** ({v['date']}). {v['rationale']}")
+    ch = exo[(exo["adjust"] != 0) | ((exo["position_after"] - exo["position_before"]).abs() > 0.0005)]
+    e1, e2 = st.columns(2, gap="large")
+    with e1:
+        tb = pd.DataFrame({"Score before": ch["score_before"], "Score after": ch["score_after"],
+                           "Position before": ch["position_before"], "Position after": ch["position_after"]})
+        tb.index = [names[k] for k in ch.index]
+        st.dataframe(tb.style.format({"Score before": "{:+.2f}", "Score after": "{:+.2f}",
+                                      "Position before": "{:+.1%}", "Position after": "{:+.1%}"}), width="stretch")
+        st.caption("Other positions move slightly because the risk freed up is re-used within the same limits.")
+    with e2:
+        bn = d["block_names"]
+        bd = (exb["after"] - exb["before"])
+        bd = bd[bd.abs() > 0.0005]
+        tb = pd.DataFrame({"Before": exb.loc[bd.index, "before"], "After": exb.loc[bd.index, "after"],
+                           "Change": bd})
+        tb.index = [bn[b] for b in bd.index]
+        st.dataframe(tb.style.format({"Before": "{:.1%}", "After": "{:.1%}", "Change": "{:+.1%}"}),
+                     width="stretch")
+        st.caption("Block weights, TAA before and after the illustrative adjustment.")
 
 st.divider()
 st.subheader("Macro indicators")

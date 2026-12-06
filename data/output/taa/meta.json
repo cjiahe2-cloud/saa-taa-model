@@ -11,6 +11,21 @@
   "live_te": {
     "main": 0.011779443662879193
   },
+  "total_active_risk_limit": 0.03,
+  "live_total_te": {
+    "main": 0.024734803774775365
+  },
+  "live_total_scale": {
+    "main": 1.0
+  },
+  "total_risk_basis": "SAA CMA covariance; SAA active weights vs the reference plus the TAA tilts",
+  "overlay_example": {
+    "eq_vs_govt": {
+      "score_adjust": -0.5,
+      "rationale": "Illustrative only. The value signal (5-year reversal) currently scores equities vs government bonds at about -2 sd, but has no weight because its IC is negative. A committee could judge that equity valuations are stretched beyond what momentum reflects, and trim the systematic score by half a standard deviation.",
+      "date": "2026-12-06"
+    }
+  },
   "overlay": {},
   "carry_notes": {
     "credit_vs_govt": "Baa yield - 10Y Treasury (credit spread)",
@@ -25,5 +40,5 @@
     "fin_conditions": "Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)",
     "risk_sentiment": "Risk sentiment (VIX, 3m change; up = more fear)"
   },
-  "generated": "2026-11-30 14:01"
+  "generated": "2026-12-06 20:56"
 }

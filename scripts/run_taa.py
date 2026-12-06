@@ -15,6 +15,7 @@ from saataa.config import MAIN, OUTPUT_DIR, load_saa_config, load_universe, load
 from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns
 from saataa.saa.cma import split_matrix
+from saataa.saa.risk_budget import cma_covariance
 from saataa.taa import signals as sg
 from saataa.taa.backtest import active_stats, run_overlay, tilt_at
 from saataa.taa.ic import ic_table, walk_forward_ic
@@ -53,13 +54,36 @@ def main(snapshot_name: str | None = None) -> None:
     t_last = returns.index[-1]
     ics_last = {s: float(v.iloc[-1]) for s, v in ic_wf.items()}
     overlay = {k: v["score_adjust"] for k, v in (cfg.get("overlay") or {}).items()}
+    example = {k: v["score_adjust"] for k, v in (cfg.get("overlay_example") or {}).items()}
+
+    # total active-risk limit vs the reference (SAA + TAA), on the SAA's CMA covariance
+    cov_cma = cma_covariance(pd.read_csv(OUTPUT_DIR / "saa" / "cma.csv", index_col=0),
+                             pd.read_csv(OUTPUT_DIR / "saa" / "correlations.csv", index_col=0))
+    cov_cma = cov_cma.reindex(index=P.columns, columns=P.columns).fillna(0.0)
+    limit = cfg["sizing"]["total_active_risk"]
+
+    def total_for(p: str) -> dict:
+        base = (saa_w[(p, "SAA")] - saa_w[(p, "Reference")]).reindex(P.columns).fillna(0.0)
+        return {"base": base, "cov": cov_cma, "limit": limit}
 
     # ------------------------------------------------------------------ live tilts (latest month-end)
-    live_rows, live_w, live_b, live_te = [], {}, {}, {}
+    live_rows, live_w, live_b, live_te, live_total, live_scale, ex_rows = [], {}, {}, {}, {}, {}, []
     base = pd.DataFrame({s: sigs[s].loc[t_last] for s in sg.SIGNALS})
     for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
-        tilt, _ = tilt_at(t_last, P, returns, pr, sigs, ics_last, saa, block_of, cfg, score_adjust=overlay)
+        tilt, _ = tilt_at(t_last, P, returns, pr, sigs, ics_last, saa, block_of, cfg, score_adjust=overlay,
+                          total=total_for(p))
+        live_total[p], live_scale[p] = tilt.total_te, tilt.scale
+        if example:   # illustrative overlay: what-if only, never applied to the live allocation
+            ex, _ = tilt_at(t_last, P, returns, pr, sigs, ics_last, saa, block_of, cfg,
+                            score_adjust={**overlay, **{k: overlay.get(k, 0.0) + v for k, v in example.items()}},
+                            total=total_for(p))
+            ex_rows.append(pd.DataFrame({
+                "profile": p, "score_before": tilt.score, "score_after": ex.score,
+                "position_before": tilt.position, "position_after": ex.position,
+                "adjust": pd.Series(example).reindex(P.index).fillna(0.0)}))
+            ex_blocks = pd.DataFrame({"before": (saa + tilt.active).groupby(block_of).sum(),
+                                      "after": (saa + ex.active).groupby(block_of).sum()})
         taa = saa + tilt.active
         live_w[(p, "SAA")], live_w[(p, "TAA")] = saa, taa
         live_b[(p, "SAA")], live_b[(p, "TAA")] = saa.groupby(block_of).sum(), taa.groupby(block_of).sum()
@@ -76,15 +100,16 @@ def main(snapshot_name: str | None = None) -> None:
     stats, rets, contrib, pos_long, te_hist = [], [], [], [], []
     for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
-        res = run_overlay(P, returns, pr, sigs, ic_wf, saa, block_of, cfg)
+        res = run_overlay(P, returns, pr, sigs, ic_wf, saa, block_of, cfg, total=total_for(p))
         stats.append({"profile": p, "variant": "IC-weighted (walk-forward)",
-                      **active_stats(res.net, res.gross, res.turnover, res.te)})
+                      **active_stats(res.net, res.gross, res.turnover, res.te),
+                      "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean())})
         rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(
             profile=p, variant="IC-weighted (walk-forward)"))
         contrib.append(res.contrib.sum().rename("total").to_frame().assign(
             profile=p, ann=res.contrib.mean() * 12))
         pos_long.append(res.positions.stack().rename("position").reset_index().assign(profile=p))
-        te_hist.append(res.te.rename("te").to_frame().assign(profile=p))
+        te_hist.append(pd.DataFrame({"te": res.te, "te_total": res.total_te, "scale": res.scale}).assign(profile=p))
         print(f"{p:13s} TAA: active {stats[-1]['Active return (net)']:.2%} net, TE "
               f"{stats[-1]['Tracking error (realised)']:.2%}, IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"hit {stats[-1]['Hit rate']:.0%}  ({stats[-1]['Start']}..{stats[-1]['End']})")
@@ -100,9 +125,10 @@ def main(snapshot_name: str | None = None) -> None:
         else:
             ics = {s: pd.Series(fixed if s in use else 0.0, index=returns.index) for s in sg.SIGNALS}
             cfg_v = cfg
-        res = run_overlay(P, returns, pr, sigs, ics, saa, block_of, cfg_v)
+        res = run_overlay(P, returns, pr, sigs, ics, saa, block_of, cfg_v, total=total_for(MAIN))
         stats.append({"profile": MAIN, "variant": name,
-                      **active_stats(res.net, res.gross, res.turnover, res.te)})
+                      **active_stats(res.net, res.gross, res.turnover, res.te),
+                      "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean())})
         rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(profile=MAIN, variant=name))
         print(f"  {name:22s} IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"active {stats[-1]['Active return (net)']:.2%}")
@@ -125,22 +151,34 @@ def main(snapshot_name: str | None = None) -> None:
         OUT / "backtest_positions.csv", index=False)
     pd.concat(te_hist).rename_axis("date").to_csv(OUT / "backtest_te.csv")
     P.to_csv(OUT / "pair_weights.csv")
+    if ex_rows:
+        exo = pd.concat(ex_rows).rename_axis("decision").reset_index()
+        exo["name"] = exo["decision"].map({k: d["name"] for k, d in cfg["decisions"].items()})
+        exo.to_csv(OUT / "overlay_example.csv", index=False)
+        ex_blocks.rename_axis("block").to_csv(OUT / "overlay_example_blocks.csv")
     meta = {
         "inputs_snapshot": snap.name,
         "as_of": f"{t_last:%Y-%m-%d}",
         "ic_used": ics_last,
         "te_budget": cfg["sizing"]["tracking_error"],
         "live_te": live_te,
+        "total_active_risk_limit": limit,
+        "live_total_te": live_total,
+        "live_total_scale": live_scale,
+        "total_risk_basis": "SAA CMA covariance; SAA active weights vs the reference plus the TAA tilts",
+        "overlay_example": cfg.get("overlay_example") or {},
         "overlay": cfg.get("overlay") or {},
         "carry_notes": {k: v["note"] for k, v in cfg["signals"]["carry"].items()},
         "macro_names": {k: v["name"] for k, v in cfg["signals"]["macro"]["indicators"].items()},
         "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
-    (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=2, default=str))
     print("ICs used now:", {k: round(v, 3) for k, v in ics_last.items()})
     print(live.query("profile == @MAIN")[["decision", "score", "ic", "position", "risk_share"]]
           .round(3).to_string(index=False))
-    print("Live ex-ante TE:", {k: f"{v:.2%}" for k, v in live_te.items()})
+    print("Live ex-ante TE:", {k: f"{v:.2%}" for k, v in live_te.items()},
+          "| total vs reference:", {k: f"{v:.2%} (limit {limit:.0%}, scale {live_scale[k]:.2f})"
+                                    for k, v in live_total.items()})
 
 
 if __name__ == "__main__":

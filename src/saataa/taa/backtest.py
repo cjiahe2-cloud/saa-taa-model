@@ -2,6 +2,9 @@
 
 The SAA is held fixed at today's Phase 1 weights; the test measures the tilts only (active return vs the SAA),
 so it does not need every SAA asset to have a long history.
+
+`total` (optional) applies the total active-risk limit vs the reference: {"base": SAA - reference weights,
+"cov": the SAA's CMA covariance, "limit": decimal}. Both are today's, like the SAA itself.
 """
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from saataa.saa.cma import covariance
-from saataa.taa.sizing import Tilt, combine, size_positions
+from saataa.taa.sizing import Tilt, apply_total_limit, combine, size_positions
 from saataa.taa.signals import pair_weights
 
 
@@ -25,6 +28,8 @@ class OverlayResult:
     turnover: pd.Series           # one-way asset-level turnover at t
     contrib: pd.DataFrame         # active return per decision over t+1 (gross)
     ics: pd.DataFrame             # IC used per signal at t
+    total_te: pd.Series           # total active risk vs the reference at t (NaN without a total limit)
+    scale: pd.Series              # factor applied by the total limit at t (1 = not binding)
 
 
 def pair_cov(pr: pd.DataFrame, t, candidates: list[str], window: int, min_months: int) -> pd.DataFrame | None:
@@ -47,7 +52,7 @@ def pair_cov(pr: pd.DataFrame, t, candidates: list[str], window: int, min_months
 
 def tilt_at(t, P: pd.DataFrame, returns: pd.DataFrame, pr: pd.DataFrame, signals: dict[str, pd.DataFrame],
             ics: dict[str, float], saa: pd.Series, block_of: pd.Series, cfg: dict,
-            score_adjust: dict | None = None) -> tuple[Tilt, pd.DataFrame]:
+            score_adjust: dict | None = None, total: dict | None = None) -> tuple[Tilt, pd.DataFrame]:
     """Tilt for month-end t. Returns the Tilt and the pair weights used at t."""
     Pt = pair_weights(P, returns.loc[t].notna())
     live = [k for k in P.index if Pt.loc[k].abs().sum() > 0]
@@ -62,24 +67,30 @@ def tilt_at(t, P: pd.DataFrame, returns: pd.DataFrame, pr: pd.DataFrame, signals
     score, ic = score.reindex(P.index), ic.reindex(P.index)
     if cov is None:
         zero = pd.Series(0.0, index=P.index)
-        return Tilt(score, ic, zero, zero, pd.Series(0.0, index=P.columns), 0.0, zero), Pt
-    return size_positions(score, ic, cov, Pt, saa, block_of, sz), Pt
+        tilt = Tilt(score, ic, zero, zero, pd.Series(0.0, index=P.columns), 0.0, zero)
+    else:
+        tilt = size_positions(score, ic, cov, Pt, saa, block_of, sz)
+    if total is not None:
+        tilt = apply_total_limit(tilt, total["base"], total["cov"], total["limit"])
+    return tilt, Pt
 
 
 def run_overlay(P: pd.DataFrame, returns: pd.DataFrame, pr: pd.DataFrame, signals: dict[str, pd.DataFrame],
-                ic_series: dict[str, pd.Series], saa: pd.Series, block_of: pd.Series, cfg: dict) -> OverlayResult:
+                ic_series: dict[str, pd.Series], saa: pd.Series, block_of: pd.Series, cfg: dict,
+                total: dict | None = None) -> OverlayResult:
     """Monthly walk-forward run. `ic_series` gives, per signal, the IC usable at each month (NaN = not yet)."""
     start = pd.Timestamp(cfg["backtest"]["start"])
     dates = [t for t in returns.index if t >= start][:-1]          # last month has no realised next return
     cost = cfg["backtest"]["cost_bps"] / 1e4
-    pos, act, te, ics_used = {}, {}, {}, {}
+    pos, act, te, ics_used, tot, scl = {}, {}, {}, {}, {}, {}
     gross, contrib = {}, {}
     for i, t in enumerate(dates):
         ics = {s: float(v.get(t, np.nan)) for s, v in ic_series.items()}
-        tilt, Pt = tilt_at(t, P, returns, pr, signals, ics, saa, block_of, cfg)
+        tilt, Pt = tilt_at(t, P, returns, pr, signals, ics, saa, block_of, cfg, total=total)
         nxt = returns.index[returns.index.get_loc(t) + 1]
         r_next = returns.loc[nxt].reindex(P.columns).fillna(0.0)
         pos[t], act[t], te[t], ics_used[t] = tilt.position, tilt.active, tilt.te, ics
+        tot[t], scl[t] = tilt.total_te, tilt.scale
         gross[nxt] = float(tilt.active @ r_next)
         contrib[nxt] = tilt.position * (Pt @ r_next)
     positions = pd.DataFrame(pos).T
@@ -89,7 +100,7 @@ def run_overlay(P: pd.DataFrame, returns: pd.DataFrame, pr: pd.DataFrame, signal
     g = pd.Series(gross)
     net = g - (turnover * cost).set_axis(g.index)
     return OverlayResult(positions, active, pd.Series(te), g, net, turnover, pd.DataFrame(contrib).T,
-                         pd.DataFrame(ics_used).T)
+                         pd.DataFrame(ics_used).T, pd.Series(tot), pd.Series(scl))
 
 
 def active_stats(net: pd.Series, gross: pd.Series, turnover: pd.Series, te_ex_ante: pd.Series) -> dict:

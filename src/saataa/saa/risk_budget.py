@@ -12,6 +12,16 @@ import numpy as np
 import pandas as pd
 
 LAYERS = ["Reference (policy portfolio)", "SAA decisions (SAA - reference)", "TAA tilts (TAA - SAA)"]
+TOTAL = "Total (live portfolio)"
+
+
+def cma_covariance(cma: pd.DataFrame, corr: pd.DataFrame) -> pd.DataFrame:
+    """The SAA's CMA covariance (annual decimals) from cma.csv and correlations.csv, with a zero-risk cash
+    row/column. One risk model for every layer: also used for the TAA's total active-risk limit."""
+    vol = cma["volatility"].reindex(corr.index) / 100
+    cov = corr * np.outer(vol, vol)
+    assets = list(corr.index) + (["cash"] if "cash" not in corr.index else [])
+    return cov.reindex(index=assets, columns=assets).fillna(0.0)
 
 
 def _q(a: pd.Series, S: pd.DataFrame, b: pd.Series) -> float:
@@ -22,7 +32,8 @@ def layer_table(cov: pd.DataFrame, mu: pd.Series, ref: pd.Series, saa: pd.Series
                 equity_weights: pd.Series, budgets: dict) -> pd.DataFrame:
     """One row per layer plus the total. cov: annual decimals over all assets (cash row/column zero);
     mu: expected returns (%), incl. cash; weights incl. cash, each summing to 1; equity_weights: the equity block
-    (sums to 1), for equity beta; budgets: {layer name: tracking-error budget (decimal)}. Outputs in %."""
+    (sums to 1), for equity beta; budgets: {layer name or TOTAL: tracking-error budget (decimal);
+    TOTAL = the limit on total active risk vs the reference}. Outputs in %."""
     assets = cov.index
     ref, saa, taa = (w.reindex(assets).fillna(0.0) for w in (ref, saa, taa))
     e = equity_weights.reindex(assets).fillna(0.0)
@@ -50,11 +61,13 @@ def layer_table(cov: pd.DataFrame, mu: pd.Series, ref: pd.Series, saa: pd.Series
         rows.append(row)
     a1, a2 = layers[LAYERS[1]], layers[LAYERS[2]]
     s1, s2 = np.sqrt(_q(a1, cov, a1)), np.sqrt(_q(a2, cov, a2))
-    rows.append({"layer": "Total (live portfolio)", "expected_return": float(taa @ mu.reindex(assets).fillna(0.0)),
+    rows.append({"layer": TOTAL, "expected_return": float(taa @ mu.reindex(assets).fillna(0.0)),
                  "standalone_risk": vol * 100, "contribution_to_total_vol": vol * 100,
                  "share_of_total_variance": 100.0, "contribution_to_active_risk": te * 100,
                  "share_of_active_variance": 100.0, "equity_beta": _q(taa, cov, e) / var_e,
-                 "corr_saa_taa_layers": _q(a1, cov, a2) / (s1 * s2) if s1 > 0 and s2 > 0 else np.nan})
+                 "corr_saa_taa_layers": _q(a1, cov, a2) / (s1 * s2) if s1 > 0 and s2 > 0 else np.nan,
+                 "te_budget": budgets[TOTAL] * 100 if TOTAL in budgets else np.nan,
+                 "budget_used": te / budgets[TOTAL] * 100 if TOTAL in budgets else np.nan})
     return pd.DataFrame(rows).set_index("layer")
 
 
