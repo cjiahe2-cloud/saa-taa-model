@@ -96,3 +96,35 @@ def test_size_positions_long_only_blocks_short_of_unheld_asset():
                        _cov(), P, saa, BLOCK_OF, SIZING)
     assert t.position["a1_vs_a2"] == pytest.approx(0, abs=1e-8)       # cannot sell a1 below zero
     assert t.position["a_vs_b"] == pytest.approx(0, abs=1e-8)         # zero score -> no position
+
+
+# --------------------------------------------------------------------------------------------- total limit
+from saataa.taa.sizing import total_limit_scale  # noqa: E402
+
+COV2 = pd.DataFrame([[0.04, 0.0], [0.0, 0.01]], index=["x", "y"], columns=["x", "y"])
+
+
+def _te(w):
+    return float(np.sqrt(w.values @ COV2.values @ w.values))
+
+
+def test_total_limit_not_binding():
+    base, tilt = pd.Series({"x": 0.05, "y": -0.05}), pd.Series({"x": 0.01, "y": -0.01})
+    assert total_limit_scale(tilt, base, COV2, 0.03) == 1.0
+
+
+def test_total_limit_scales_tilt_to_the_limit():
+    base, tilt = pd.Series({"x": 0.05, "y": -0.05}), pd.Series({"x": 0.10, "y": -0.10})
+    k = total_limit_scale(tilt, base, COV2, 0.03)
+    assert 0 < k < 1
+    assert _te(base + k * tilt) == pytest.approx(0.03)
+
+
+def test_total_limit_no_room_when_saa_alone_breaches():
+    base, tilt = pd.Series({"x": 0.20, "y": 0.0}), pd.Series({"x": 0.01, "y": -0.01})
+    assert total_limit_scale(tilt, base, COV2, 0.03) == 0.0
+
+
+def test_total_limit_offsetting_tilt_is_kept():
+    base, tilt = pd.Series({"x": 0.16, "y": 0.0}), pd.Series({"x": -0.02, "y": 0.0})   # TE 3.2% -> 2.8%
+    assert total_limit_scale(tilt, base, COV2, 0.03) == 1.0

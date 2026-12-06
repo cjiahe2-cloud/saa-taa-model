@@ -5,7 +5,8 @@ practitioner process: start from a simple reference portfolio, expand the univer
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
 
-**Status:** SAA complete. TAA in progress (signals and backtest built; total active-risk budget and review still to come).
+**Status:** SAA complete. TAA in progress (signals, backtest and total active-risk limit built; value and macro signals being
+aligned with the source framework, then a review).
 
 **Live dashboard: [saa-taa-model.streamlit.app](https://saa-taa-model-l6h6rsmunrshpjaksi4yaj.streamlit.app)**
 (free hosting: if the app has been idle, click the wake-up button and allow about a minute to start).
@@ -33,14 +34,14 @@ An institutional-style portfolio optimiser, built in Python (NumPy, SciPy, panda
   investment-committee [paper](docs/saa-paper.md) generated from the outputs.
 
 Also: a tactical layer (IC-weighted signals, risk-budgeted tilts, walk-forward backtest), a Streamlit dashboard and
-72 unit tests.
+77 unit tests.
 
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → two-stage hierarchical optimisation | ✅ done |
-| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | in progress (signals and backtest built) |
+| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | in progress (signals, backtest and risk limits built) |
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
@@ -138,9 +139,9 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
   drawdown −31% vs −34%. The SAA beats the reference on 47% of paths, as expected of a slightly lower-risk
   portfolio (`outcomes.csv`).
 - **Risk budget by layer.** Of the live portfolio's 10.0% volatility, the reference contributes 9.9pp, the SAA
-  decisions −0.2pp and the TAA tilts +0.3pp. Active risk vs the reference is 2.5%: 72% from the SAA layer (full 2%
-  budget used, mostly gold) and 28% from the TAA (1.1% of its 2% budget). The two layers are nearly uncorrelated
-  (0.2), so their risks partly offset (`risk_budget.csv`).
+  decisions −0.2pp and the TAA tilts +0.3pp. Active risk vs the reference is 2.5%, within the 3% total limit: 72% from
+  the SAA layer (full 2% budget used, mostly gold) and 28% from the TAA (1.1% of its 2% budget). The two layers
+  are nearly uncorrelated (0.2), so their risks partly offset (`risk_budget.csv`).
 - **Diversifiers are kept within budget.** Gold and commodities take 10% of risk; equities' share of risk falls
   by 16pp, growth's factor share by 7pp. The factor view is a diagnostic.
 - **Every input is traceable.** Each expected return lists its method, inputs and source in the dashboard. Manual
@@ -163,7 +164,8 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
 Tilts around the SAA, built the way the doc describes: systematic signals, confidence measured by the
 information coefficient (IC), positions sized by risk budgeting, plus a documented discretionary overlay.
 
-1. **Nine decisions**, each a long/short pair. *Between blocks:* equities vs government bonds, credit vs government
+1. **Nine decisions**, each a pair: overweight one leg, funded by underweighting the other. The portfolio stays
+   long-only and unlevered (no short positions, derivatives or leverage). *Between blocks:* equities vs government bonds, credit vs government
    bonds, commodities vs equities, gold vs government bonds. *Within blocks:* US vs developed ex-US, EM vs
    developed, duration (7-10Y vs 1-3Y), TIPS vs nominals, high yield vs investment grade.
 2. **Four signals**, scored in standard deviations:
@@ -177,12 +179,19 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
 4. **Sizing.** Expected active return = √12 × IC × score × volatility. Each decision's stand-alone risk is set in
    proportion to IC × score. Limits: 2% tracking error vs the SAA, ±5pp per position, block and asset, and
    long-only. A position never goes against its own signal.
+5. **Risk limits by layer.** The SAA has 2% tracking error vs the reference and the TAA 2% vs the SAA. On top, a
+   **3% total limit** applies to the live portfolio vs the reference (on the SAA's CMA covariance). If the tilts
+   would breach it, they are all scaled down pro rata; the SAA is never changed. Today the total is 2.5%, so the
+   limit does not bind.
+6. **Discretionary overlay.** Investment-committee score adjustments, each with a rationale and date, applied to
+   the live tilts only. None are in force; an illustrative example (trimming equities vs government bonds by
+   0.5 sd, which cuts that position from 5.0pp to 3.3pp) is shown as a what-if in the dashboard.
 
 ## TAA results (walk-forward backtest, Feb 2000 – Oct 2026, hypothetical)
 
 | Portfolio | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---|---|---|---|
-| 65/35 SAA + TAA | +0.66% | 1.43% | 0.46 | 59% |
+| 65/35 SAA + TAA | +0.65% | 1.40% | 0.46 | 58% |
 
 **What this shows:**
 - **Momentum does the work.** On its own it earns an IR of about 0.4. Carry is weakly positive, macro is flat,
@@ -195,7 +204,9 @@ information coefficient (IC), positions sized by risk budgeting, plus a document
   rule it would even take positions against their own signal as hedges. Risk budgeting keeps every view visible
   and is easier to explain to an investment committee.
 - **About 1.15% of the 2% budget is used on average.** The ±5pp limits and long-only constraint bind first.
-- **Honest caveats.** The SAA is held at today's weights. Before ETFs existed, legs use documented proxies, and
+  The 3% total limit binds in 7% of months (mostly 2005–08, when the tilts added to the SAA's own active risk)
+  and does not change the IR.
+- **Honest caveats.** The SAA is held at today's weights, and the total limit uses today's CMA covariance. Before ETFs existed, legs use documented proxies, and
   the TAA's ICs and design choices were made on this same history.
 
 ## Quick start

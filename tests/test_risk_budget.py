@@ -56,3 +56,9 @@ def test_block_contributions_sum_to_te():
     assert b[contrib].values.sum() == pytest.approx(te)
     assert b[f"{LAYERS[1]}: active weight (pp)"].sum() == pytest.approx(0, abs=1e-9)
     assert b.loc["Gold", f"{LAYERS[1]}: active weight (pp)"] == pytest.approx(10)
+
+
+def test_total_budget_row():
+    t = layer_table(_cov(), MU, REF, SAA, TAA, EQ, {**BUD, TOTAL: 0.03})
+    assert t.loc[TOTAL, "te_budget"] == pytest.approx(3.0)
+    assert t.loc[TOTAL, "budget_used"] == pytest.approx(t.loc[TOTAL, "contribution_to_active_risk"] / 3 * 100)

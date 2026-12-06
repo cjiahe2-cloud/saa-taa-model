@@ -9,7 +9,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("TAA Backtest",
            "Walk-forward: each month-end the tilts are sized only with data known at that date and earn the next "
            "month's return. Active return vs the SAA, net of costs. Hypothetical.")
-st.info("**Work in progress.** The TAA signals and backtest are built; the total active-risk budget and an independent review are still to come. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA signals, backtest and risk limits are built. The value and macro signals are being aligned with the source framework, then the TAA will be reviewed. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -152,22 +152,31 @@ with c2:
     fig.update_yaxes(autorange="reversed", showgrid=False)
     fig.update_xaxes(showgrid=False)
     st.plotly_chart(fig, width="stretch")
-    st.caption("Blue = long the first leg, red = long the second. Decisions start when both legs have data "
+    st.caption("Blue = overweight the first leg, red = overweight the second. Decisions start when both legs have data "
                "(e.g. TIPS 2004, high yield 2007).")
 
 st.subheader("Risk used vs budget")
-te = t["te"].query("profile == @p").set_index("date")["te"]
+tt = t["te"].query("profile == @p").set_index("date")
+te = tt["te"]
 fig = go.Figure()
-fig.add_scatter(x=te.index, y=te, mode="lines", name="Ex-ante tracking error", line=dict(width=2, color=cm["net"]),
+fig.add_scatter(x=te.index, y=te, mode="lines", name="TAA vs SAA", line=dict(width=2, color=cm["net"]),
                 hovertemplate="%{x|%b %Y}: %{y:.2%}<extra></extra>")
+if "te_total" in tt:
+    fig.add_scatter(x=tt.index, y=tt["te_total"], mode="lines", name="Total (SAA + TAA) vs reference",
+                    line=dict(width=2, color=P["muted"]), hovertemplate="%{x|%b %Y}: %{y:.2%}<extra></extra>")
+    fig.add_hline(y=m["total_active_risk_limit"], line_dash="dot", line_color=P["muted"],
+                  annotation_text=f"Total limit {m['total_active_risk_limit']:.0%}",
+                  annotation_font_color=P["muted"])
 fig.add_hline(y=m["te_budget"], line_dash="dot", line_color=P["muted"],
-              annotation_text=f"Budget {m['te_budget']:.0%}", annotation_font_color=P["muted"])
+              annotation_text=f"TAA budget {m['te_budget']:.0%}", annotation_font_color=P["muted"])
 style(fig, height=260, yfmt=".1%")
 fig.update_yaxes(rangemode="tozero")
 st.plotly_chart(fig, width="stretch")
 st.caption(f"Tracking error rises with signal strength and confidence. It averaged {te.mean():.1%} (peak "
            f"{te.max():.1%}): the {m['te_budget']:.0%} budget is a ceiling, and the ±5pp position limits and long-only "
-           "constraint usually bind first.")
+           "constraint usually bind first." + (
+               f" The total limit binds in {(tt['scale'] < 1 - 1e-9).mean():.0%} of months, when the tilts point the "
+               "same way as the SAA's own active bets; the tilts are then scaled down." if "scale" in tt else ""))
 
 with st.expander("Full statistics table"):
     tb = stats.set_index(["profile", "variant"]).drop(columns=["Start", "End"])

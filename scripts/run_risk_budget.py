@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import json
 
-import numpy as np
 import pandas as pd
 
 from saataa.config import OUTPUT_DIR, load_saa_config, load_yaml
-from saataa.saa.risk_budget import LAYERS, block_active_risk, layer_table
+from saataa.saa.risk_budget import LAYERS, TOTAL, block_active_risk, cma_covariance, layer_table
 
 SAA, TAA = OUTPUT_DIR / "saa", OUTPUT_DIR / "taa"
 
@@ -19,10 +18,7 @@ def main() -> None:
     cfg, tcfg = load_saa_config(), load_yaml("taa.yaml")
     cma = pd.read_csv(SAA / "cma.csv", index_col=0)
     corr = pd.read_csv(SAA / "correlations.csv", index_col=0)
-    vol = cma["volatility"].reindex(corr.index) / 100
-    cov = corr * np.outer(vol, vol)
-    assets = list(corr.index) + ["cash"]
-    cov = cov.reindex(index=assets, columns=assets).fillna(0.0)
+    cov = cma_covariance(cma, corr)
     W = pd.read_csv(SAA / "block_splits.csv", index_col=0)
     asset_block = W.idxmax(axis=1).map({k: v["name"] for k, v in cfg["blocks"].items()})
     saa_w = pd.read_csv(SAA / "asset_weights.csv", header=[0, 1], index_col=0)
@@ -34,7 +30,8 @@ def main() -> None:
     taa_meta = json.loads((TAA / "meta.json").read_text())
 
     budgets = {LAYERS[1]: cfg["stage2"]["risk_anchor"]["max_tracking_error"],
-               LAYERS[2]: tcfg["sizing"]["tracking_error"]}
+               LAYERS[2]: tcfg["sizing"]["tracking_error"],
+               TOTAL: tcfg["sizing"]["total_active_risk"]}
     tables, blocks = [], []
     for p in cfg["profiles"]:
         ref, saa, taa = saa_w[(p, "Reference")], saa_w[(p, "SAA")], live[(p, "TAA")]
@@ -50,10 +47,10 @@ def main() -> None:
         t.loc[LAYERS[2], "backtest_information_ratio"] = bt.loc[p, "Information ratio (net)"]
         tables.append(t.assign(profile=p))
         blocks.append(block_active_risk(cov, ref, saa, taa, asset_block).assign(profile=p))
-        print(f"{p:13s} vol {t.loc['Total (live portfolio)', 'standalone_risk']:.2f}%: reference "
+        print(f"{p:13s} vol {t.loc[TOTAL, 'standalone_risk']:.2f}%: reference "
               f"{t.loc[LAYERS[0], 'contribution_to_total_vol']:.2f} + SAA {t.loc[LAYERS[1], 'contribution_to_total_vol']:+.2f}"
               f" + TAA {t.loc[LAYERS[2], 'contribution_to_total_vol']:+.2f}; active risk "
-              f"{t.loc['Total (live portfolio)', 'contribution_to_active_risk']:.2f}% = SAA "
+              f"{t.loc[TOTAL, 'contribution_to_active_risk']:.2f}% = SAA "
               f"{t.loc[LAYERS[1], 'contribution_to_active_risk']:.2f} + TAA {t.loc[LAYERS[2], 'contribution_to_active_risk']:.2f}")
     pd.concat(tables).to_csv(SAA / "risk_budget.csv")
     pd.concat(blocks).rename_axis("block").to_csv(SAA / "risk_budget_blocks.csv")

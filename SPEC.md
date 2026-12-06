@@ -173,13 +173,14 @@ have no free point-in-time history.
 Settings: `config/taa.yaml`. Pipeline: `scripts/run_taa.py` (after `run_saa.py`). Code: `src/saataa/taa`.
 
 ### Design choices (agreed 2026-11-23)
-1. **Tilts between and within blocks**: nine long/short decisions.
+1. **Tilts between and within blocks**: nine pair decisions (overweight one leg, funded by underweighting the
+   other). Long-only and unlevered: no short positions, derivatives or leverage (confirmed 2026-12-06).
 2. **Simplified macro composite**: four FRED indicators instead of the doc's eight.
 3. **Walk-forward IC estimation and a TAA backtest.**
 4. **Risk limits**: 2% tracking error around the SAA, ±5pp per block, monthly rebalancing.
 
 ### Decisions
-| Decision | Long leg | Short leg | Level |
+| Decision | First leg (overweighted when positive) | Second leg (funds it) | Level |
 |---|---|---|---|
 | Equities vs government bonds | Equities block | Government bonds block | between |
 | Credit vs government bonds | Credit block | Government bonds block | between |
@@ -217,10 +218,16 @@ carry signals.
   - ex-ante tracking error (full covariance, 60 months, correlation shrinkage) ≤ 2%;
   - |position| ≤ 5pp, and the sign must match the signal;
   - |active| ≤ 5pp per block and per asset;
-  - SAA + active ≥ 0.
+  - SAA + active ≥ 0 (long-only).
   λ is set so that a combined score of 0.75 on every decision would use the full budget.
+- **Total active-risk limit** (2026-12-06): ex-ante tracking error of SAA + TAA vs the reference ≤ 3%, on the SAA's
+  CMA covariance (the same risk model as the risk budget by layer). If breached, all tilts are scaled by one factor
+  k ∈ [0, 1], the largest that fits; the SAA is never changed. Scaling towards zero keeps every other limit, the
+  long-only rule and each position's sign. Applied live and in every backtest month (with today's covariance, as
+  the SAA weights are today's).
 - **Discretionary overlay**: score adjustments in `config/taa.yaml` with a rationale and date. Applied to the live
-  tilts only.
+  tilts only. `overlay_example` holds an illustrative entry, reported as a what-if (`overlay_example.csv`) and
+  never applied.
 
 ### Backtest
 - Monthly, Feb 2000 – Oct 2026, around today's SAA weights (the test measures the tilts, not the SAA).
@@ -230,7 +237,7 @@ carry signals.
 
 ### Decisions made during the build (2026-11-23)
 - **Sign rule and 5pp position cap.** Without them, full mean-variance held 8.7pp equities vs bonds, offset by
-  commodities vs equities, and shorted TIPS and HY despite positive scores (as hedges). This is hard to explain,
+  commodities vs equities, and took negative positions in TIPS and HY despite positive scores (as hedges). This is hard to explain,
   so positions now follow their signal's sign.
 - **Diagonal risk model for sizing** (risk budgeting) instead of full mean-variance: similar IR (0.43 vs 0.48),
   but it spreads risk across views instead of concentrating in two. Full mean-variance is kept as a variant.
