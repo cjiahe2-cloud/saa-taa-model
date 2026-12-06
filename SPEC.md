@@ -175,7 +175,8 @@ Settings: `config/taa.yaml`. Pipeline: `scripts/run_taa.py` (after `run_saa.py`)
 ### Design choices (agreed 2026-11-23)
 1. **Tilts between and within blocks**: nine pair decisions (overweight one leg, funded by underweighting the
    other). Long-only and unlevered: no short positions, derivatives or leverage (confirmed 2026-12-06).
-2. **Simplified macro composite**: four FRED indicators instead of the doc's eight.
+2. **Macro composite**: four FRED indicators at first; eight (two per theme, as in the doc) since 2026-12-06,
+   with risk/sentiment (VIX) as a separate fifth signal.
 3. **Walk-forward IC estimation and a TAA backtest.**
 4. **Risk limits**: 2% tracking error around the SAA, ±5pp per block, monthly rebalancing.
 
@@ -202,8 +203,9 @@ leg's weight must be available).
 | Momentum | 12-month relative return / pair volatility (36m) | all |
 | Value (since 2026-12-06) | Building-block expected excess return, first leg − second, z-scored vs its own 10 years (doc §2.5: CMAs drive value). Equities vs bonds: CAPE earnings yield − (10Y − Cleveland Fed expected inflation); duration: Kim-Wright term premium 8.5Y − 2Y; TIPS: expected inflation − 10Y breakeven; US vs ex-US, EM vs DM: trailing 12-month dividend yields (SPY, VGK, EWJ, EEM). CAPE, expected inflation and term premia lagged 1 month | 5 of 9 |
 | Value, old (comparison only) | Minus the relative return over months t-59..t-12, risk-adjusted (5-year reversal, Asness-Moskowitz-Pedersen) | all |
-| Carry | Yield advantage of the long leg, z-scored vs its own 10 years: Baa−10Y (credit), −10Y (gold), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG) | 5 of 9 |
-| Macro | Sign-mapped mean of four z-scored indicators: CFNAI 3m avg (lag 1m), 6m change in CPI inflation (lag 1m), NFCI 3m change, VIX 3m change | all |
+| Carry | Yield advantage of the first leg, z-scored vs its own 10 years: Baa−10Y (credit), −10Y (gold), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG) | 5 of 9 |
+| Macro (since 2026-12-06) | Four themes, two FRED indicators each, z-scored vs 10 years: growth (CFNAI 3m avg, lag 1m; jobless claims IC4WSA 3m % change, inverted), inflation (6m change in CPI and in PPI-all-commodities inflation, lag 1m), monetary policy (2Y yield 6m change; 10Y−3M curve, inverted), credit conditions (NFCI 3m change; loan officer survey DRTSCILM, quarterly, lag 1m). Theme = sum / √n of available indicators; score = sign-weighted sum / √n of available themes | 8 of 9 (not US vs ex-US) |
+| Risk/sentiment (since 2026-12-06) | VIX 3m change, signed per decision (fear favours bonds, gold, US, duration) | 7 of 9 |
 
 ICE BofA HY/IG yields have only 3 years of history on FRED, so Moody's Baa/Aaa yields stand in for the credit
 carry signals.

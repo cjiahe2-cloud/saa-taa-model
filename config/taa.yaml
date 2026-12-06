@@ -103,41 +103,104 @@ signals:
     tips_vs_nominal: {plus: [CPI_YOY], minus: [T10YIE], note: "Realised inflation - 10Y breakeven"}
     hy_vs_ig:        {plus: [DBAA], minus: [DAAA], note: "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"}
   macro:
-    # Simplified macro composite (four indicators instead of the doc's eight). Each indicator is z-scored, then
-    # mapped to decisions with an economic sign (+1 = indicator high favours the first leg). lag = months of
-    # publication delay applied so the backtest only uses data that was public at the time.
+    # Macro composite (doc §2.5; decided 2026-12-06): eight FRED indicators, two per theme (growth, inflation,
+    # monetary policy, credit conditions). Each indicator is z-scored vs its own last 10 years and multiplied by
+    # `orient` so that + means: stronger growth / rising inflation / tighter policy / tighter credit. A theme is the
+    # sum of its available indicators / sqrt(count); the decision's score is the sign-weighted sum of its available
+    # themes / sqrt(count) (unit variance if independent). lag = months of publication delay; ffill = months a
+    # lower-frequency series is carried forward (the quarterly loan officer survey).
     indicators:
-      growth:
+      growth_activity:
         name: Growth (Chicago Fed National Activity Index, 3m avg)
         series: CFNAIMA3
         transform: level
         lag: 1
-      inflation:
-        name: Inflation momentum (6m change in CPI inflation)
+        theme: growth
+        orient: 1
+      growth_claims:
+        name: Growth (Initial jobless claims, 4-week avg, 3m % change; up = weaker)
+        series: IC4WSA
+        transform: pct_change_3m
+        lag: 0
+        theme: growth
+        orient: -1
+      inflation_cpi:
+        name: Inflation (6m change in CPI inflation)
         series: CPIAUCSL
         transform: yoy_change_6m
         lag: 1
-      fin_conditions:
-        name: Financial conditions (Chicago Fed NFCI, 3m change; up = tighter)
+        theme: inflation
+        orient: 1
+      inflation_ppi:
+        name: Inflation (6m change in PPI all-commodities inflation)
+        series: PPIACO
+        transform: yoy_change_6m
+        lag: 1
+        theme: inflation
+        orient: 1
+      policy_2y:
+        name: Monetary policy (2Y Treasury yield, 6m change; up = tighter)
+        series: DGS2
+        transform: change_6m
+        lag: 0
+        theme: policy
+        orient: 1
+      policy_curve:
+        name: Monetary policy (10Y - 3M Treasury curve; flatter = tighter)
+        series: T10Y3M
+        transform: level
+        lag: 0
+        theme: policy
+        orient: -1
+      credit_nfci:
+        name: Credit conditions (Chicago Fed NFCI, 3m change; up = tighter)
         series: NFCI
         transform: change_3m
         lag: 0
-      risk_sentiment:
+        theme: credit
+        orient: 1
+      credit_sloos:
+        name: Credit conditions (Fed loan officer survey, net % tightening C&I loans)
+        series: DRTSCILM
+        transform: level
+        lag: 1
+        ffill: 3
+        theme: credit
+        orient: 1
+    themes: [growth, inflation, policy, credit]
+    #                  growth  inflation  policy  credit      (+1 = theme high favours the first leg)
+    signs:
+      eq_vs_govt:      [ 1,     1,        -1,     -1]
+      credit_vs_govt:  [ 1,     0,        -1,     -1]
+      commod_vs_eq:    [ 0,     1,         0,      0]
+      gold_vs_govt:    [ 0,     1,        -1,      1]
+      us_vs_dmxus:     [ 0,     0,         0,      0]
+      em_vs_dm:        [ 1,     0,        -1,     -1]
+      duration:        [-1,    -1,         0,      1]
+      tips_vs_nominal: [ 0,     1,         0,      0]
+      hy_vs_ig:        [ 1,     0,        -1,     -1]
+  sentiment:
+    # Risk/sentiment (doc §2.2, §2.5), a separate signal since 2026-12-06. One indicator: free stress indices
+    # largely duplicate NFCI. + = more fear.
+    indicators:
+      vix:
         name: Risk sentiment (VIX, 3m change; up = more fear)
         series: VIXCLS
         transform: change_3m
         lag: 0
-    #                  growth  inflation  fin_conditions  risk_sentiment
+        theme: fear
+        orient: 1
+    themes: [fear]
     signs:
-      eq_vs_govt:      [ 1,     1,        -1,             -1]
-      credit_vs_govt:  [ 1,     0,        -1,             -1]
-      commod_vs_eq:    [ 0,     1,         0,              0]
-      gold_vs_govt:    [ 0,     1,         1,              1]
-      us_vs_dmxus:     [ 0,     0,         0,              1]
-      em_vs_dm:        [ 1,     0,        -1,             -1]
-      duration:        [-1,    -1,         1,              1]
-      tips_vs_nominal: [ 0,     1,         0,              0]
-      hy_vs_ig:        [ 1,     0,        -1,             -1]
+      eq_vs_govt:      [-1]
+      credit_vs_govt:  [-1]
+      commod_vs_eq:    [ 0]
+      gold_vs_govt:    [ 1]
+      us_vs_dmxus:     [ 1]
+      em_vs_dm:        [-1]
+      duration:        [ 1]
+      tips_vs_nominal: [ 0]
+      hy_vs_ig:        [-1]
 
 # ---------------------------------------------------------------------------------------------
 # Confidence: walk-forward information coefficient per signal, pooled across decisions

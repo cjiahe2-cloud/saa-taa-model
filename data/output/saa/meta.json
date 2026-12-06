@@ -2,10 +2,10 @@
   "as_of": "2026-10-31",
   "portfolio": "65/35",
   "investor": "Sovereign-style fund (USD)",
-  "inputs_snapshot": "2026-10-31_4",
+  "inputs_snapshot": "2026-10-31_5",
   "inputs_manifest": {
     "as_of": "2026-10-31",
-    "created": "2026-11-29 22:03",
+    "created": "2026-12-06 21:29",
     "fred_last_dates": {
       "DTB3": "2026-10-31",
       "THREEFYTP10": "2026-10-31",
@@ -31,7 +31,7 @@
       "BAMLH0A0HYM2": "2026-10-31",
       "BAMLEMCBPIOAS": "2026-10-31"
     },
-    "note": "Extension of snapshot 2026-10-31_3: same data, plus inputs added since."
+    "note": "Extension of snapshot 2026-10-31_4: same data, plus inputs added since."
   },
   "cov_window": "2016-11 to 2026-10 (50%) + 2006-11 to 2026-10 (50%)",
   "cov_windows": [
@@ -223,5 +223,5 @@
       }
     }
   },
-  "generated": "2026-11-30 13:58"
+  "generated": "2026-12-06 21:29"
 }

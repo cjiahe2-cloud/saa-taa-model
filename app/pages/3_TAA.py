@@ -1,4 +1,4 @@
-"""Tactical Asset Allocation: live tilts around the SAA from momentum, value, carry and macro signals."""
+"""Tactical Asset Allocation: live tilts around the SAA from momentum, value, carry, macro and sentiment signals."""
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -6,9 +6,9 @@ import streamlit as st
 from common import SIGNALS, color_map, header, load_taa, pal, style
 
 d = header("Tactical Asset Allocation",
-           "Tilts around the SAA: momentum, value, carry and macro signals, weighted by their information "
+           "Tilts around the SAA: momentum, value, carry, macro and risk/sentiment signals, weighted by their information "
            "coefficient and sized within a 2% tracking-error budget. Model output is hypothetical.")
-st.info("**Work in progress.** The TAA signals, backtest and risk limits are built. The value and macro signals are being aligned with the source framework, then the TAA will be reviewed. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA signals, backtest and risk limits are built and follow the source framework; an independent review is next. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -53,8 +53,10 @@ Each leg uses the SAA's own within-block split.
   where there is no valuation measure (commodities, gold) or where it equals carry (credit spreads).
 - *Carry:* the first leg's yield advantage, compared with its own last 10 years. Available only where there
   is free history, e.g. the credit spread or the 10Y-2Y slope.
-- *Macro:* four FRED indicators (growth, inflation momentum, financial conditions, VIX). Each decision maps
-  them with an economic sign. Macro data is lagged one month for its publication delay.
+- *Macro:* eight FRED indicators, two per theme: growth, inflation, monetary policy and credit conditions.
+  Each decision maps the themes with an economic sign. Data are lagged for publication delay.
+- *Risk/sentiment:* the 3-month change in VIX. Rising fear favours government bonds, gold, the US and
+  duration.
 
 **3. Confidence = information coefficient (IC).** The IC is the correlation between a signal and the next month's
 risk-adjusted return. It is estimated walk-forward, pooled across decisions. Signals with IC ≤ 0 get no weight.
@@ -192,17 +194,23 @@ if ex is not None and exb is not None:
         st.caption("Block weights, TAA before and after the illustrative adjustment.")
 
 st.divider()
-st.subheader("Macro indicators")
+st.subheader("Macro and risk/sentiment indicators")
 mz = t["macro"].dropna(how="all")
 last = mz.iloc[-1]
-mn = m["macro_names"]
-c = st.columns(len(last))
-for col, (k, v) in zip(c, last.items()):
-    col.metric(mn[k].split(" (")[0], f"{v:+.2f} sd")
-    col.caption(mn[k].split(" (", 1)[1].rstrip(")") if " (" in mn[k] else "")
-st.caption(f"Latest z-scores vs their own last 10 years ({mz.index[-1]:%b %Y}). Each decision combines them with "
-           "an economic sign, e.g. rising growth favours equities over government bonds, while tightening "
-           "financial conditions and rising VIX favour duration and gold.")
+mn, mt = m["macro_names"], m.get("macro_themes", {})
+theme_label = {"growth": "Growth", "inflation": "Inflation", "policy": "Monetary policy (+ = tighter)",
+               "credit": "Credit conditions (+ = tighter)", "fear": "Risk sentiment (+ = more fear)"}
+themes = list(dict.fromkeys(mt.get(k, k) for k in last.index))
+c = st.columns(len(themes))
+for col, th in zip(c, themes):
+    col.markdown(f"**{theme_label.get(th, th)}**")
+    for k in [k for k in last.index if mt.get(k, k) == th]:
+        col.metric(mn[k].split(" (", 1)[1].split(";")[0].rstrip(")") if " (" in mn[k] else mn[k],
+                   "–" if pd.isna(last[k]) else f"{last[k]:+.2f} sd")
+st.caption(f"Latest z-scores vs their own last 10 years ({mz.index[-1]:%b %Y}), oriented so that + means stronger "
+           "growth, rising inflation, tighter policy, tighter credit or more fear. Each decision combines the themes "
+           "with an economic sign, e.g. stronger growth favours equities over government bonds, while tighter "
+           "credit and rising fear favour duration and gold.")
 
 with st.expander("Table view"):
     tbl = live[["score", "ic", "position", "risk_share", *[f"z_{s}" for s in SIGNALS]]].copy()

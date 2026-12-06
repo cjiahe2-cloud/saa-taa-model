@@ -12,7 +12,7 @@ import pandas as pd
 
 from saataa.data import sources
 
-SIGNALS = ["momentum", "value", "carry", "macro"]
+SIGNALS = ["momentum", "value", "carry", "macro", "sentiment"]
 
 
 # --------------------------------------------------------------------------------------------- decisions
@@ -156,12 +156,17 @@ def carry(carry_cfg: dict, fred: dict[str, pd.Series], index: pd.DatetimeIndex, 
     return raw, zscore(raw, window, min_periods)
 
 
-def macro_indicator(series: pd.Series, transform: str, lag: int) -> pd.Series:
+def macro_indicator(series: pd.Series, transform: str, lag: int, ffill: int = 0) -> pd.Series:
+    """Transform a month-end series, carry a lower-frequency series forward `ffill` months, then lag it."""
+    if ffill:
+        series = series.ffill(limit=ffill)
     if transform == "level":
         x = series
     elif transform == "yoy_change_6m":
         yoy = series.pct_change(12, fill_method=None) * 100
         x = yoy - yoy.shift(6)
+    elif transform.startswith("pct_change_"):
+        x = series.pct_change(int(transform.split("_")[2].rstrip("m")), fill_method=None) * 100
     elif transform.startswith("change_"):
         x = series.diff(int(transform.split("_")[1].rstrip("m")))
     else:
@@ -171,22 +176,30 @@ def macro_indicator(series: pd.Series, transform: str, lag: int) -> pd.Series:
 
 def macro(macro_cfg: dict, fred: dict[str, pd.Series], index: pd.DatetimeIndex, decisions: list[str],
           window: int, min_periods: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Indicator z-scores (month x indicator) and the macro score per decision = mean of sign x z.
+    """Composite signal from themed indicators (macro and risk/sentiment).
 
-    The score is rescaled to unit variance by the number of indicators it uses, assuming they are independent.
+    Returns the oriented indicator z-scores (month x indicator) and the score per decision. Each indicator is
+    z-scored vs its trailing window and multiplied by `orient`; a theme = sum of its available indicators / sqrt(n);
+    a decision's score = sum over its available themes of sign x theme / sqrt(n). Both steps give unit variance if
+    the inputs are independent. NaN only if none of the decision's themes has data.
     """
     ind = macro_cfg["indicators"]
-    z = pd.DataFrame({i: zscore(macro_indicator(fred[spec["series"]], spec["transform"], spec["lag"])
-                                .reindex(index), window, min_periods) for i, spec in ind.items()})
-    names = list(ind)
+    z = pd.DataFrame({i: zscore(macro_indicator(fred[spec["series"]], spec["transform"], spec["lag"],
+                                                spec.get("ffill", 0)).reindex(index), window, min_periods)
+                      * spec.get("orient", 1) for i, spec in ind.items()})
+    themes = macro_cfg["themes"]
+    th = pd.DataFrame({t: z[[i for i, spec in ind.items() if spec["theme"] == t]].sum(axis=1, min_count=1)
+                       / np.sqrt(z[[i for i, spec in ind.items() if spec["theme"] == t]].notna().sum(axis=1)
+                                 .replace(0, np.nan)) for t in themes})
     out = pd.DataFrame(np.nan, index=index, columns=decisions)
     for k in decisions:
-        signs = np.array(macro_cfg["signs"].get(k, [0] * len(names)), float)
-        used = signs != 0
-        if not used.any():
+        signs = np.array(macro_cfg["signs"].get(k, [0] * len(themes)), float)
+        used = [t for t, sg_ in zip(themes, signs) if sg_ != 0]
+        if not used:
             continue
-        out[k] = (z[names].values[:, used] * signs[used]).sum(axis=1) / np.sqrt(used.sum())
-        out.loc[z[np.array(names)[used]].isna().any(axis=1), k] = np.nan
+        sg_used = pd.Series(signs[signs != 0], index=used)
+        x = th[used] * sg_used
+        out[k] = x.sum(axis=1, min_count=1) / np.sqrt(x.notna().sum(axis=1).replace(0, np.nan))
     return z, out
 
 
@@ -202,6 +215,7 @@ def build_signals(pr: pd.DataFrame, fred: dict[str, pd.Series], cfg: dict,
         "value": value(s["value"], vinputs, pr.index, decisions, zw, zm)[1],
         "carry": carry(s["carry"], fred, pr.index, decisions, zw, zm)[1],
         "macro": macro(s["macro"], fred, pr.index, decisions, zw, zm)[1],
+        "sentiment": macro(s["sentiment"], fred, pr.index, decisions, zw, zm)[1],
     }
     return {k: v.clip(-s["clip"], s["clip"]) for k, v in out.items()}
 
@@ -231,7 +245,7 @@ def load_value_inputs(cfg: dict, fred: dict[str, pd.Series], refresh: bool = Fal
 def load_fred(cfg: dict, refresh: bool = False) -> dict[str, pd.Series]:
     """FRED series used by the TAA signals (carry, macro and value), plus realised CPI inflation lagged one month."""
     ids = {s for spec in cfg["signals"]["carry"].values() for s in spec["plus"] + spec["minus"]}
-    ids |= {spec["series"] for spec in cfg["signals"]["macro"]["indicators"].values()}
+    ids |= {spec["series"] for sig in ("macro", "sentiment") for spec in cfg["signals"][sig]["indicators"].values()}
     ids |= {"CPIAUCSL", "DGS10", "EXPINF10YR", "T10YIE", "THREEFYTP10"} | {f"THREEFYTP{m}" for m in range(1, 10)}
     ids.discard("CPI_YOY")
     fred = {}

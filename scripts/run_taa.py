@@ -47,6 +47,8 @@ def main(snapshot_name: str | None = None) -> None:
     icc = cfg["ic"]
     ic_wf = {s: walk_forward_ic(v, outc, icc["min_months"], icc["min_obs"]) for s, v in sigs.items()}
     ic_tab = ic_table(sigs, outc)
+    zw_, zm_ = cfg["signals"]["zscore_window_months"], cfg["signals"]["zscore_min_months"]
+    sent_z, _ = sg.macro(cfg["signals"]["sentiment"], fred, pr.index, list(P.index), zw_, zm_)
     macro_z, _ = sg.macro(cfg["signals"]["macro"], fred, pr.index, list(P.index),
                           cfg["signals"]["zscore_window_months"], cfg["signals"]["zscore_min_months"])
     value_raw, _ = sg.value(cfg["signals"]["value"], vin, pr.index, list(P.index),
@@ -147,7 +149,7 @@ def main(snapshot_name: str | None = None) -> None:
     pd.DataFrame(ic_wf).rename_axis("date").to_csv(OUT / "ic_history.csv")
     sl = pd.concat({s: v.stack() for s, v in sigs.items()}, names=["signal", "date", "decision"])
     sl.rename("score").reset_index().to_csv(OUT / "signal_history.csv", index=False)
-    macro_z.rename_axis("date").to_csv(OUT / "macro_indicators.csv")
+    macro_z.join(sent_z).rename_axis("date").to_csv(OUT / "macro_indicators.csv")
     carry_raw.rename_axis("date").to_csv(OUT / "carry_raw.csv")
     value_raw.rename_axis("date").to_csv(OUT / "value_raw.csv")
     rev_ic = ic_table({"reversal": rev}, outc)
@@ -179,7 +181,10 @@ def main(snapshot_name: str | None = None) -> None:
         "overlay": cfg.get("overlay") or {},
         "carry_notes": {k: v["note"] for k, v in cfg["signals"]["carry"].items()},
         "value_notes": {k: v["note"] for k, v in cfg["signals"]["value"]["decisions"].items()},
-        "macro_names": {k: v["name"] for k, v in cfg["signals"]["macro"]["indicators"].items()},
+        "macro_names": {k: v["name"] for sig in ("macro", "sentiment")
+                        for k, v in cfg["signals"][sig]["indicators"].items()},
+        "macro_themes": {k: v["theme"] for sig in ("macro", "sentiment")
+                         for k, v in cfg["signals"][sig]["indicators"].items()},
         "generated": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2, default=str))
