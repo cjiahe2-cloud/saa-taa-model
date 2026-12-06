@@ -9,7 +9,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("TAA Backtest",
            "Walk-forward: each month-end the tilts are sized only with data known at that date and earn the next "
            "month's return. Active return vs the SAA, net of costs. Hypothetical.")
-st.info("**Work in progress.** The TAA signals, backtest and risk limits are built. The value and macro signals are being aligned with the source framework, then the TAA will be reviewed. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA signals, backtest and risk limits are built and follow the source framework; an independent review is next. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -53,7 +53,9 @@ st.divider()
 st.subheader("Do the signals diversify each other?")
 VARIANTS = [f"{s.title()} only" for s in SIGNALS] + ["Value, price reversal (old)", "Equal-weight blend",
                                                     "Full mean-variance sizing", MAIN]
-vcm = color_map(VARIANTS)
+OLD = "Value, price reversal (old)"
+vcm = color_map([v for v in VARIANTS if v != OLD])
+vcm[OLD] = P["muted"]
 left, right = st.columns([1, 1], gap="large")
 with left:
     fig = go.Figure()
@@ -65,7 +67,8 @@ with left:
         cum = (1 + g).cumprod() - 1
         main = v == MAIN
         fig.add_scatter(x=cum.index, y=cum, mode="lines", name=v,
-                        line=dict(width=3 if main else 1.5, color=vcm[v]), opacity=1 if main else 0.85,
+                        line=dict(width=3 if main else 1.5, color=vcm[v], dash="dot" if v == OLD else None),
+                        opacity=1 if main else 0.85,
                         hovertemplate=v + "<br>%{x|%b %Y}: %{y:+.1%}<extra></extra>")
     style(fig, height=400, yfmt="+.0%")
     st.plotly_chart(fig, width="stretch")

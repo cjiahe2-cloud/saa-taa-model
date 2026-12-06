@@ -131,7 +131,7 @@ def header(title: str, subtitle: str) -> dict:
 
 # ------------------------------------------------------------------ Phase 2 (TAA) outputs
 TAA_OUT = ROOT / "data" / "output" / "taa"
-SIGNALS = ["momentum", "value", "carry", "macro"]
+SIGNALS = ["momentum", "value", "carry", "macro", "sentiment"]
 
 
 @st.cache_data(show_spinner=False)

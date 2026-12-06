@@ -163,3 +163,35 @@ def test_value_signal_cheap_first_leg_is_positive():
     assert raw["y"].iloc[-1] == pytest.approx(1.0 - 2.0)                      # weighted leg average
     assert z["x"].iloc[-1] > 2                                                # cheap vs its own history
     assert raw["z"].isna().all()                                              # no value spec -> blank
+
+
+# --------------------------------------------------------------------------------------------- macro themes
+def test_macro_indicator_ffill_and_pct_change():
+    idx = pd.date_range("2000-01-31", periods=7, freq="ME")
+    q = pd.Series([10.0, np.nan, np.nan, 20.0, np.nan, np.nan, np.nan], index=idx)     # quarterly survey
+    x = sg.macro_indicator(q, "level", lag=1, ffill=2)
+    assert x.iloc[3] == 10 and x.iloc[4] == 20 and np.isnan(x.iloc[0])                   # carried, then lagged
+    assert np.isnan(sg.macro_indicator(q, "level", lag=0, ffill=2).iloc[6])             # carried 2 months only
+    s = pd.Series([100.0, 110, 121, 133.1], index=idx[:4])
+    assert sg.macro_indicator(s, "pct_change_3m", 0).iloc[-1] == pytest.approx(33.1)
+
+
+def test_macro_themes_orientation_and_partial_data():
+    rng = np.random.default_rng(1)
+    idx = pd.date_range("1990-01-31", periods=200, freq="ME")
+    a = pd.Series(rng.standard_normal(200), index=idx)
+    b = pd.Series(rng.standard_normal(200), index=idx)
+    b.iloc[:150] = np.nan                                                  # second indicator starts late
+    fred = {"A": a, "B": b, "C": -a}
+    cfg = {"indicators": {"a": {"series": "A", "transform": "level", "lag": 0, "theme": "g", "orient": 1},
+                          "b": {"series": "B", "transform": "level", "lag": 0, "theme": "g", "orient": 1},
+                          "c": {"series": "C", "transform": "level", "lag": 0, "theme": "p", "orient": -1}},
+           "themes": ["g", "p"], "signs": {"x": [1, 0], "y": [0, -1]}}
+    z, out = sg.macro(cfg, fred, idx, ["x", "y", "n"], window=120, min_periods=36)
+    assert np.allclose(z["c"].dropna(), z["a"].dropna())                   # orient flips C back to A
+    t = idx[100]                                                           # only A available
+    assert out.loc[t, "x"] == pytest.approx(z.loc[t, "a"])
+    t = idx[-1]                                                            # A and B: sum / sqrt(2)
+    assert out.loc[t, "x"] == pytest.approx((z.loc[t, "a"] + z.loc[t, "b"]) / np.sqrt(2))
+    assert out.loc[t, "y"] == pytest.approx(-z.loc[t, "c"])
+    assert out["n"].isna().all()                                           # no signs -> blank

@@ -1,4 +1,4 @@
 trigger,value,triggered
-Any block weight moves > 5pp vs the previous run,0.6pp (credit),False
+Any block weight moves > 5pp vs the previous run,0.0pp (equities),False
 Tracking error vs reference above budget,2.00% vs 2.0%,False
 Equity beta above the reference's,0.634 vs 0.677,False
