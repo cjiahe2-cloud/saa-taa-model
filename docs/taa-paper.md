@@ -10,25 +10,25 @@ The committee is asked to approve the tactical asset allocation (TAA) process, i
 
 | Block | SAA | SAA + TAA | Tilt |
 |---|---:|---:|---:|
-| Equities | 53.1% | 56.5% | +3.3pp |
-| Government Bonds | 19.3% | 18.4% | -0.9pp |
+| Equities | 53.1% | 56.6% | +3.5pp |
+| Government Bonds | 19.3% | 18.5% | -0.8pp |
 | Credit | 13.9% | 8.9% | -5.0pp |
-| Gold | 10.0% | 9.6% | -0.4pp |
-| Commodities | 3.7% | 6.6% | +2.9pp |
+| Gold | 10.0% | 9.5% | -0.4pp |
+| Commodities | 3.7% | 6.4% | +2.7pp |
 
 | Live risk | Value |
 |---|---:|
-| TAA tracking error vs SAA (ex-ante) | 0.92% |
-| Total active risk vs reference (ex-ante) | 2.05% |
-| Active decisions | 9 of 9 |
+| TAA tracking error vs SAA (ex-ante) | 0.83% |
+| Total active risk vs reference (ex-ante) | 2.01% |
+| Active decisions | 8 of 9 |
 | Largest share of TAA risk | 40% (Commodities vs 65/35 mix) |
 
 **Key points**
 
-- **The tilts are modest.** The TAA uses 46% of its tracking-error budget; total active risk is 2.05% against a 3% limit. The largest tilts are credit -5.0pp, equities +3.3pp, commodities +2.9pp.
-- **The track record is positive but modest.** Walk-forward backtest 2000-02 to 2026-10: active return +0.77% a year after costs, tracking error 1.46%, information ratio 0.53 (t-stat 2.7). The return comes from timing, not from a permanent tilt.
+- **The tilts are modest.** The TAA uses 41% of its tracking-error budget; total active risk is 2.01% against a 3% limit. The largest tilts are credit -5.0pp, equities +3.5pp, commodities +2.7pp.
+- **The track record is positive but modest.** Walk-forward backtest 2000-02 to 2026-10: active return +0.74% a year after costs, tracking error 1.46%, information ratio 0.51 (t-stat 2.6). The return comes from timing, not from a permanent tilt.
 - **Momentum is the only signal with a statistically clear edge.** Value, carry, macro and risk/sentiment are kept because the source framework calls for them and they diversify, not because each has been proven on its own.
-- **The weak spots are known.** 2009–2019 added almost nothing (IR 0.05); 67% of the return came from three decisions; the edge disappears at about 55bp of trading cost.
+- **The weak spots are known.** 2009–2019 added almost nothing (IR 0.06); 69% of the return came from three decisions; the edge disappears at about 56bp of trading cost.
 - **Recommendation:** adopt the process at its current limits. Do not raise the risk budget until a live track record confirms the backtest; review the signals annually alongside the SAA.
 
 ## 2. Mandate and risk limits
@@ -60,8 +60,8 @@ The process follows the source framework: systematic signals, confidence measure
 | US vs developed ex-US equities | US Equities | Europe Equities + Japan Equities | within |
 | EM vs developed equities | EM Equities | US Equities + Europe Equities + Japan Equities | within |
 | Duration (UST 7-10Y vs 1-3Y) | US Treasuries 7-10Y | US Treasuries 1-3Y | within |
-| TIPS vs nominal Treasuries | US TIPS | US Treasuries 7-10Y | within |
-| High yield vs investment grade | USD High Yield | USD IG Credit | within |
+| TIPS vs nominal Treasuries | US TIPS | US Treasuries 7-10Y + US Treasuries 1-3Y | within |
+| High yield vs investment grade | USD High Yield + US Treasuries 7-10Y | USD IG Credit + US Treasuries 1-3Y | within |
 
 Commodities and gold are funded from the 65/35 reference mix, so they do not cancel the equities-vs-bonds view.
 
@@ -69,11 +69,11 @@ Commodities and gold are funded from the 65/35 reference mix, so they do not can
 
 | Signal | Definition | Decisions | IC now | Weight now |
 |---|---|---:|---:|---:|
-| Momentum | 12-month relative return ÷ pair volatility | 9 of 9 | +0.079 | 47% |
-| Value | the SAA's building-block expected excess return (first leg − second) vs its own 10 years: CAPE earnings yield − real yield, term premium, expected inflation − breakeven, dividend yields | 5 of 9 | -0.010 | 0% |
+| Momentum | 12-month relative return ÷ pair volatility | 9 of 9 | +0.076 | 47% |
+| Value | the SAA's building-block expected excess return (first leg − second) vs its own 10 years: CAPE earnings yield − real yield, term premium, expected inflation − breakeven, dividend yields | 5 of 9 | -0.008 | 0% |
 | Carry | yield advantage vs its own 10 years (credit spread, curve slope, inflation vs breakeven, quality spread) | 4 of 9 | +0.013 | 8% |
-| Macro | eight FRED indicators in four themes (growth, inflation, monetary policy, credit conditions), signed per decision by economic prior | 8 of 9 | +0.018 | 10% |
-| Sentiment | 3-month change in VIX (rising fear favours bonds, gold, the US and duration) | 7 of 9 | +0.059 | 35% |
+| Macro | eight FRED indicators in four themes (growth, inflation, monetary policy, credit conditions), signed per decision by economic prior | 8 of 9 | +0.020 | 12% |
+| Sentiment | 3-month change in VIX (rising fear favours bonds, gold, the US and duration) | 7 of 9 | +0.052 | 33% |
 
 **Confidence.** A signal's IC is its correlation with the next month's risk-adjusted pair return, estimated walk-forward (only data known at the time) and pooled across decisions. Signals are weighted by IC; a signal with IC ≤ 0 gets no weight. Each decision's combined score is rescaled to one standard deviation, so decisions with fewer signals do not get larger scores.
 
@@ -85,30 +85,29 @@ Commodities and gold are funded from the 65/35 reference mix, so they do not can
 
 | Decision | Momentum | Value | Carry | Macro | Sentiment | Combined | Position | Risk share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Equities vs government bonds | +1.4 | -1.8 | – | +0.5 | -0.5 | +0.89 | +5.0pp | 26% |
-| Credit vs government bonds | -0.1 | – | -1.2 | +0.2 | -0.5 | -0.49 | -5.0pp | 2% |
-| Commodities vs 65/35 mix | +1.8 | – | – | +0.7 | – | +1.91 | +2.9pp | 40% |
-| Gold vs 65/35 mix | -0.4 | – | – | +0.1 | +0.5 | -0.05 | -0.4pp | 1% |
-| US vs developed ex-US equities | -0.1 | -1.7 | – | – | +0.5 | +0.17 | +2.1pp | 11% |
-| EM vs developed equities | +0.2 | -0.1 | – | +0.2 | -0.5 | -0.11 | -1.0pp | 4% |
-| Duration (UST 7-10Y vs 1-3Y) | -0.6 | +2.1 | +0.1 | -0.6 | +0.5 | -0.33 | -0.1pp | 0% |
-| TIPS vs nominal Treasuries | +0.5 | +1.1 | +0.1 | +0.7 | – | +0.63 | +3.6pp | 10% |
-| High yield vs investment grade | +0.8 | – | -1.6 | +0.2 | -0.5 | +0.19 | +1.5pp | 5% |
+| Equities vs government bonds | +1.4 | -1.8 | – | +0.5 | -0.5 | +0.94 | +5.0pp | 33% |
+| Credit vs government bonds | -0.1 | – | -1.2 | +0.2 | -0.5 | -0.47 | -5.0pp | 2% |
+| Commodities vs 65/35 mix | +1.8 | – | – | +0.7 | – | +1.91 | +2.7pp | 40% |
+| Gold vs 65/35 mix | -0.4 | – | – | +0.1 | +0.5 | -0.06 | -0.4pp | 2% |
+| US vs developed ex-US equities | -0.1 | -1.7 | – | – | +0.5 | +0.15 | +1.8pp | 10% |
+| EM vs developed equities | +0.2 | -0.1 | – | +0.2 | -0.5 | -0.09 | -0.7pp | 3% |
+| Duration (UST 7-10Y vs 1-3Y) | -0.6 | +2.1 | +0.1 | -0.6 | +0.5 | -0.37 | -0.9pp | 2% |
+| TIPS vs nominal Treasuries | +0.4 | +1.1 | +0.1 | +0.7 | – | +0.59 | +3.2pp | 8% |
+| High yield vs investment grade | +0.3 | – | -1.6 | +0.2 | -0.5 | -0.23 | – | -0% |
 
 Signal scores in standard deviations (+ favours the first leg). Value currently has no weight (IC ≤ 0). 
 
 **Main tilts and what drives them:**
 
-- **Equities vs government bonds +5.0pp** — momentum +1.4; against it, with no weight: value -1.8.
 - **Credit vs government bonds -5.0pp** — sentiment -0.5, carry -1.2.
-- **TIPS vs nominal Treasuries +3.6pp** — momentum +0.5, macro +0.7.
-- **Commodities vs 65/35 mix +2.9pp** — momentum +1.8, macro +0.7.
-- **US vs developed ex-US equities +2.1pp** — sentiment +0.5; against it, with no weight: value -1.7.
-- **High yield vs investment grade +1.5pp** — momentum +0.8.
+- **Equities vs government bonds +5.0pp** — momentum +1.4; against it, with no weight: value -1.8.
+- **TIPS vs nominal Treasuries +3.2pp** — momentum +0.4, macro +0.7.
+- **Commodities vs 65/35 mix +2.7pp** — momentum +1.8, macro +0.7.
+- **US vs developed ex-US equities +1.8pp** — sentiment +0.5; against it, with no weight: value -1.7.
 
 At the ±5pp limit: Equities vs government bonds, Credit vs government bonds. The limits bind before the risk budget, most of all for low-volatility pairs, which reach them on modest scores: this is why the TAA uses well under its risk budget.
 
-**Net effect on blocks:** Equities +3.3pp, Government Bonds -0.9pp, Credit -5.0pp, Gold -0.4pp, Commodities +2.9pp. Several decisions share a leg, so the committee should judge the portfolio by these net tilts as well as by the individual decisions.
+**Net effect on blocks:** Equities +3.5pp, Government Bonds -0.8pp, Credit -5.0pp, Gold -0.4pp, Commodities +2.7pp. Several decisions share a leg, so the committee should judge the portfolio by these net tilts as well as by the individual decisions.
 
 **Macro backdrop** (October 2026, z-scores vs the last 10 years):
 
@@ -126,54 +125,55 @@ Monthly from 2000-02 to 2026-10 (321 months), around today's SAA weights, so the
 
 | 65/35 SAA + TAA | Active return (net) | Tracking error | Information ratio | t-stat | Hit rate |
 |---|---:|---:|---:|---:|---:|
-| Current model | +0.77% | 1.46% | 0.53 | 2.7 | 57% |
+| Current model | +0.74% | 1.46% | 0.51 | 2.6 | 59% |
+| Before duration-matched pairs | +0.77% | 1.46% | 0.53 | 2.7 | 57% |
 | Before the independent review | +0.64% | 1.36% | 0.47 | 2.4 | 58% |
 
-Other statistics: gross active return +0.94%, one-way turnover 0.85× a year, maximum active drawdown -4.1%. The review fixes (Section 7) changed the result by less than one standard error: over 27 years the standard error of an information ratio is about 0.19.
+Other statistics: gross active return +0.90%, one-way turnover 0.81× a year, maximum active drawdown -4.1%. The review fixes and the duration-matched pairs (Section 7) each changed the result by less than one standard error: over 27 years the standard error of an information ratio is about 0.19.
 
 **By decision** (annual gross active return, split into a static tilt and timing):
 
 | Decision | Total | Static tilt | Timing | Average position |
 |---|---:|---:|---:|---:|
 | Equities vs government bonds | +0.14% | +0.05% | +0.09% | +1.1pp |
-| Credit vs government bonds | +0.09% | +0.01% | +0.08% | +0.4pp |
+| Credit vs government bonds | +0.08% | +0.01% | +0.07% | +0.4pp |
 | Commodities vs 65/35 mix | +0.24% | -0.00% | +0.24% | -0.3pp |
-| Gold vs 65/35 mix | +0.19% | +0.01% | +0.18% | +0.1pp |
-| US vs developed ex-US equities | +0.07% | +0.01% | +0.07% | +0.4pp |
-| EM vs developed equities | +0.20% | -0.00% | +0.20% | +0.4pp |
-| Duration (UST 7-10Y vs 1-3Y) | +0.03% | +0.01% | +0.02% | +0.3pp |
-| TIPS vs nominal Treasuries | -0.02% | +0.00% | -0.02% | +0.4pp |
-| High yield vs investment grade | -0.00% | +0.01% | -0.01% | +1.4pp |
+| Gold vs 65/35 mix | +0.19% | +0.01% | +0.19% | +0.1pp |
+| US vs developed ex-US equities | +0.06% | +0.01% | +0.05% | +0.4pp |
+| EM vs developed equities | +0.19% | -0.00% | +0.19% | +0.4pp |
+| Duration (UST 7-10Y vs 1-3Y) | +0.03% | -0.00% | +0.03% | – |
+| TIPS vs nominal Treasuries | -0.03% | +0.00% | -0.03% | +0.7pp |
+| High yield vs investment grade | -0.01% | +0.01% | -0.02% | +1.6pp |
 
-Static tilt totals +0.08% and timing +0.85%. Commodities vs 65/35 mix, EM vs developed equities, Gold vs 65/35 mix supply 67% of the return.
+Static tilt totals +0.08% and timing +0.82%. Commodities vs 65/35 mix, Gold vs 65/35 mix, EM vs developed equities supply 69% of the return.
 
 **By period and cost:**
 
 | Period | Active return (net) | Tracking error | Information ratio | Hit rate |
 |---|---:|---:|---:|---:|
-| 2000–2008 | +1.46% | 1.45% | 1.00 | 59% |
-| 2009–2019 | +0.07% | 1.40% | 0.05 | 54% |
-| 2020–2026 | +0.99% | 1.53% | 0.65 | 59% |
+| 2000–2008 | +1.35% | 1.50% | 0.90 | 60% |
+| 2009–2019 | +0.09% | 1.37% | 0.06 | 56% |
+| 2020–2026 | +1.00% | 1.52% | 0.65 | 61% |
 
 | Trading cost | Active return (net) | Information ratio |
 |---|---:|---:|
-| 10bp | +0.77% | 0.53 |
-| 20bp | +0.60% | 0.41 |
-| 30bp | +0.43% | 0.29 |
+| 10bp | +0.74% | 0.51 |
+| 20bp | +0.58% | 0.40 |
+| 30bp | +0.42% | 0.29 |
 
-Breakeven cost is about 55bp per unit traded. 10bp is realistic for Treasuries and large-cap equity ETFs; high-yield, EM and commodity ETFs at sovereign-fund size cost more.
+Breakeven cost is about 56bp per unit traded. 10bp is realistic for Treasuries and large-cap equity ETFs; high-yield, EM and commodity ETFs at sovereign-fund size cost more.
 
-**Alternatives.** The t-stat of each variant's monthly return difference from the current model shows whether the two can be told apart (about 2 or more in size). Only the momentum-only variant reaches that threshold, and it does worse; the others cannot be distinguished from the chosen design.
+**Alternatives.** The t-stat of each variant's monthly return difference from the current model shows whether the two can be told apart (about 2 or more in size). None of the alternatives can be distinguished from the chosen design.
 
 | Variant | Active return (net) | Information ratio | t-stat vs current |
 |---|---:|---:|---:|
-| Momentum only | +0.49% | 0.37 | -2.0 |
-| Equal-weight blend | +0.64% | 0.49 | -0.9 |
-| Full mean-variance sizing | +0.76% | 0.53 | -0.1 |
-| IC shrunk toward 0.05 | +0.67% | 0.47 | -1.7 |
-| Carry as level / volatility | +0.76% | 0.53 | -0.1 |
-| Without TIPS carry | +0.75% | 0.52 | -0.3 |
-| Without TIPS vs nominals | +0.78% | 0.54 | +0.2 |
+| Momentum only | +0.49% | 0.37 | -1.9 |
+| Equal-weight blend | +0.69% | 0.53 | -0.4 |
+| Full mean-variance sizing | +0.77% | 0.54 | +0.8 |
+| IC shrunk toward 0.05 | +0.68% | 0.48 | -1.6 |
+| Carry as level / volatility | +0.76% | 0.54 | +0.6 |
+| Without TIPS carry | +0.79% | 0.55 | +1.0 |
+| Without TIPS vs nominals | +0.80% | 0.57 | +0.9 |
 
 IC weighting is kept because it was chosen before these comparisons, not because it won. Dropping TIPS vs nominals looks slightly better only because it was proposed after seeing its negative ICs.
 
@@ -181,27 +181,27 @@ IC weighting is kept because it was chosen before these comparisons, not because
 
 | Signal | IR alone | IC 1m (t) | IC 3m (t) | IC 6m (t) | IC 12m (t) |
 |---|---:|---:|---:|---:|---:|
-| Momentum | 0.37 | +0.079 (2.8) | +0.081 (2.2) | +0.097 (1.8) | +0.120 (1.8) |
-| Value | -0.09 | -0.010 (-0.3) | -0.002 (-0.0) | +0.034 (0.7) | +0.036 (0.6) |
-| Carry | 0.09 | +0.013 (0.3) | +0.027 (0.4) | +0.059 (0.8) | +0.123 (1.6) |
-| Macro | 0.05 | +0.018 (0.7) | +0.027 (0.7) | +0.034 (0.8) | +0.021 (0.4) |
-| Sentiment | -0.09 | +0.059 (1.4) | +0.028 (0.8) | +0.003 (0.1) | +0.009 (0.3) |
+| Momentum | 0.37 | +0.076 (2.8) | +0.078 (2.2) | +0.094 (1.9) | +0.115 (1.7) |
+| Value | -0.08 | -0.008 (-0.2) | +0.001 (0.0) | +0.038 (0.8) | +0.041 (0.7) |
+| Carry | 0.07 | +0.013 (0.3) | +0.025 (0.4) | +0.057 (0.8) | +0.118 (1.5) |
+| Macro | 0.09 | +0.020 (0.8) | +0.031 (0.9) | +0.040 (0.9) | +0.026 (0.5) |
+| Sentiment | -0.08 | +0.052 (1.3) | +0.026 (0.7) | +0.003 (0.1) | +0.008 (0.2) |
 
 Full-sample pooled IC with the return measured over the next 1 to 12 months; t-stats clustered by month (Newey-West), so decisions moving together in one month count once. As a rule of thumb an IC of about 0.05 is useful in asset allocation. The model sizes on the one-month IC because it trades monthly.
 
 - **Momentum** is the only signal significant at one month, and it holds up over a year.
 - **Value and carry** look stronger at 6–12 months than at one month, as expected of slow signals; value worked until 2007 and has been near zero since.
-- **Risk/sentiment** has a positive one-month IC that fades within a quarter, and it trades too much (1.3× a year one-way) to pay for its costs on its own.
+- **Risk/sentiment** has a positive one-month IC that fades within a quarter, and it trades too much (1.2× a year one-way) to pay for its costs on its own.
 - **Macro** is small but positive at every horizon once every published series is lagged a month.
 
 ## 7. Risk and the review
 
-**Risk by layer** (SAA's CMA covariance): total active risk vs the reference is 2.05%, of which the SAA contributes 1.75% and the TAA 0.30%. The two layers' active weights are negatively correlated (-0.20), so their risks partly offset.
+**Risk by layer** (SAA's CMA covariance): total active risk vs the reference is 2.01%, of which the SAA contributes 1.79% and the TAA 0.22%. The two layers' active weights are negatively correlated (-0.22), so their risks partly offset.
 
 - **Total limit.** Binding in 4% of backtest months (2006–2008, when the tilts added to the SAA's own active risk); not binding today.
-- **Concentration.** The 40% cap per decision bound in 51% of months.
-- **Risk forecast.** Realised tracking error 1.46% vs ex-ante 1.32% (bias statistic 1.13, where 1 is accurate): the 60-month covariance reacts late to crises.
-- **Budget use.** The ex-ante tracking error averaged 1.27% (peak 2.00%) against the 2% budget, because the ±5pp limits bind first.
+- **Concentration.** The 40% cap per decision bound in 54% of months.
+- **Risk forecast.** Realised tracking error 1.46% vs ex-ante 1.28% (bias statistic 1.14, where 1 is accurate): the 60-month covariance reacts late to crises.
+- **Budget use.** The ex-ante tracking error averaged 1.23% (peak 2.00%) against the 2% budget, because the ±5pp limits bind first.
 
 **Independent review.** An independent review of the TAA (December 2026) found no look-ahead in the walk-forward core but problems in sizing and interpretation. Each fix was recorded in the decision log and committed before the run that tested it:
 
@@ -210,6 +210,8 @@ Full-sample pooled IC with the return measured over the next 1 to 12 months; t-s
 - risk now scales with measured confidence (λ fixed at a reference IC);
 - statistics restated: one-way turnover, month-clustered t-stats, and differences between variants described as noise where they are;
 - robustness checks added (Sections 5 and 6), reported but not adopted.
+
+**Duration-matched pairs (after the review).** Without matching, TIPS vs nominals and HY vs IG carried a hidden rate bet: on 2000–26 returns they behaved like −0.4 and −0.6 units of 7-10Y Treasuries. Their legs now include Treasuries so that both sides have the same duration (TIPS vs 0.88 UST 7-10Y + 0.12 UST 1-3Y; 0.54 HY + 0.46 UST 7-10Y vs 0.54 IG + 0.46 UST 1-3Y), in line with how credit-quality and breakeven trades are usually set. The change was decided on exposure grounds and committed before its single run; the result is in Section 5. Three decisions now draw on UST 7-10Y, which the SAA holds at under 4%, so the long-only floor on that asset can stop one of them.
 
 ## 8. Limitations and deviations from practice
 
@@ -224,4 +226,4 @@ Full table: README, *Where the TAA deviates from industry practice*; design hist
 
 ## Appendix: reproducibility
 
-Inputs: snapshot `2026-10-31_5` (frozen; data to 2026-10-31). Outputs generated 2026-12-07 08:29. Rebuild: `python scripts/run_saa.py`, `python scripts/run_taa.py`, `python scripts/run_risk_budget.py`, `python scripts/make_taa_paper.py`. Settings: `config/taa.yaml`.
+Inputs: snapshot `2026-10-31_5` (frozen; data to 2026-10-31). Outputs generated 2026-12-07 22:16. Rebuild: `python scripts/run_saa.py`, `python scripts/run_taa.py`, `python scripts/run_risk_budget.py`, `python scripts/make_taa_paper.py`. Settings: `config/taa.yaml`.

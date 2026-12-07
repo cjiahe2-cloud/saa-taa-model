@@ -19,6 +19,8 @@ SIGNALS = ["momentum", "value", "carry", "macro", "sentiment"]
 MAINV = "IC-weighted (walk-forward)"
 # Headline before the 2026-12-07 review fixes (docs/decisions.md, "Result: macro and sentiment"); kept for the record.
 PRE_REVIEW = {"active": 0.64, "te": 1.36, "ir": 0.47, "t": 2.4, "hit": 58}
+# Headline before the duration-matched pairs (docs/decisions.md, "Pair construction"); kept for the record.
+PRE_DURATION = {"active": 0.77, "te": 1.46, "ir": 0.53, "t": 2.7, "hit": 57}
 NUM = re.compile(r"^[+\-–]?[\d.]+(%|pp|bp|×)?( \([+\-–\d.]+\))?$|^–$|^\d+ of \d+$|^\d+% \(.*\)$")
 
 
@@ -259,17 +261,20 @@ def main() -> None:
     add(f"Monthly from {bt['Start']} to {bt['End']} ({int(bt['Months'])} months), around today's SAA weights, so "
         "the test measures the tilts only. At each month-end the tilts are sized with data known at that date and "
         "earn the next month's return.\n")
+    old = (PRE_DURATION, PRE_REVIEW)
     add(table(pd.DataFrame({
-        "Active return (net)": [pc(bt["Active return (net)"], sign=True), f"{PRE_REVIEW['active']:+.2f}%"],
-        "Tracking error": [pc(bt["Tracking error (realised)"]), f"{PRE_REVIEW['te']:.2f}%"],
-        "Information ratio": [f"{bt['Information ratio (net)']:.2f}", f"{PRE_REVIEW['ir']:.2f}"],
-        "t-stat": [f"{bt['t-stat (net)']:.1f}", f"{PRE_REVIEW['t']:.1f}"],
-        "Hit rate": [f"{bt['Hit rate']:.0%}", f"{PRE_REVIEW['hit']}%"]},
-        index=pd.Index(["Current model", "Before the independent review"], name="65/35 SAA + TAA"))) + "\n")
+        "Active return (net)": [pc(bt["Active return (net)"], sign=True)] + [f"{o['active']:+.2f}%" for o in old],
+        "Tracking error": [pc(bt["Tracking error (realised)"])] + [f"{o['te']:.2f}%" for o in old],
+        "Information ratio": [f"{bt['Information ratio (net)']:.2f}"] + [f"{o['ir']:.2f}" for o in old],
+        "t-stat": [f"{bt['t-stat (net)']:.1f}"] + [f"{o['t']:.1f}" for o in old],
+        "Hit rate": [f"{bt['Hit rate']:.0%}"] + [f"{o['hit']}%" for o in old]},
+        index=pd.Index(["Current model", "Before duration-matched pairs", "Before the independent review"],
+                       name="65/35 SAA + TAA"))) + "\n")
     add(f"Other statistics: gross active return {pc(bt['Active return (gross)'], sign=True)}, one-way turnover "
         f"{bt['Turnover (one-way, annual)']:.2f}× a year, maximum active drawdown "
-        f"{pc(bt['Max active drawdown'], 1)}. The review fixes (Section 7) changed the result by less than one "
-        "standard error: over 27 years the standard error of an information ratio is about 0.19.\n")
+        f"{pc(bt['Max active drawdown'], 1)}. The review fixes and the duration-matched pairs (Section 7) each "
+        "changed the result by less than one standard error: over 27 years the standard error of an information "
+        "ratio is about 0.19.\n")
     add("**By decision** (annual gross active return, split into a static tilt and timing):\n")
     st_ = stt.reindex(list(dec))
     add(table(pd.DataFrame({
@@ -364,6 +369,13 @@ def main() -> None:
     add("- statistics restated: one-way turnover, month-clustered t-stats, and differences between variants "
         "described as noise where they are;")
     add("- robustness checks added (Sections 5 and 6), reported but not adopted.\n")
+    add("**Duration-matched pairs (after the review).** Without matching, TIPS vs nominals and HY vs IG carried a "
+        "hidden rate bet: on 2000–26 returns they behaved like −0.4 and −0.6 units of 7-10Y Treasuries. Their "
+        "legs now include Treasuries so that both sides have the same duration (TIPS vs 0.88 UST 7-10Y + "
+        "0.12 UST 1-3Y; 0.54 HY + 0.46 UST 7-10Y vs 0.54 IG + 0.46 UST 1-3Y), in line with how credit-quality "
+        "and breakeven trades are usually set. The change was decided on exposure grounds and committed before "
+        "its single run; the result is in Section 5. Three decisions now draw on UST 7-10Y, which the SAA holds "
+        "at under 4%, so the long-only floor on that asset can stop one of them.\n")
 
     # ------------------------------------------------------------------ 8. limitations
     add("## 8. Limitations and deviations from practice\n")
