@@ -352,7 +352,7 @@ def main() -> None:
         "60-month covariance reacts late to crises.")
     add(f"- **Budget use.** The ex-ante tracking error averaged {pc(te_hist['te'].mean())} (peak "
         f"{pc(te_hist['te'].max())}) against the {te_bud:.0%} budget, because the ±5pp limits bind first.\n")
-    add("**Independent review.** A senior quant review of the TAA (December 2026) found no look-ahead in the "
+    add("**Independent review.** An independent review of the TAA (December 2026) found no look-ahead in the "
         "walk-forward core but problems in sizing and interpretation. Each fix was recorded in the decision log "
         "and committed before the run that tested it:\n")
     add("- weekly macro data (jobless claims, financial conditions) lagged one month: this removed macro's small "

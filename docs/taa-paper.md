@@ -203,7 +203,7 @@ Full-sample pooled IC with the return measured over the next 1 to 12 months; t-s
 - **Risk forecast.** Realised tracking error 1.46% vs ex-ante 1.32% (bias statistic 1.13, where 1 is accurate): the 60-month covariance reacts late to crises.
 - **Budget use.** The ex-ante tracking error averaged 1.27% (peak 2.00%) against the 2% budget, because the ±5pp limits bind first.
 
-**Independent review.** A senior quant review of the TAA (December 2026) found no look-ahead in the walk-forward core but problems in sizing and interpretation. Each fix was recorded in the decision log and committed before the run that tested it:
+**Independent review.** An independent review of the TAA (December 2026) found no look-ahead in the walk-forward core but problems in sizing and interpretation. Each fix was recorded in the decision log and committed before the run that tested it:
 
 - weekly macro data (jobless claims, financial conditions) lagged one month: this removed macro's small apparent edge;
 - risk concentration: before the fixes, 78% of live TAA risk sat in one decision and the equity view was cancelled by an overlapping pair. Fixed by rescaling combined scores, a 40% risk cap per decision, and funding commodities and gold from the reference mix;
