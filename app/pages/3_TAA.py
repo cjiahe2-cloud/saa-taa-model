@@ -39,7 +39,7 @@ st.caption(f"Signals as of **{m['as_of']}**. Backtest: walk-forward, net of {cfg
 with st.expander("How the TAA works", expanded=False):
     st.markdown(f"""
 **1. Decisions.** Nine pairs: overweight one leg, funded by underweighting the other. The portfolio stays
-long-only and unlevered (no short positions, derivatives or leverage). Four move weight *between* blocks (equities vs government bonds,
+long-only and unlevered (no short positions or leverage; derivatives for hedging only, so none here). Four move weight *between* blocks (equities vs government bonds,
 credit vs government bonds, commodities vs the 65/35 mix, gold vs the 65/35 mix). Five move weight *within* blocks
 (US vs developed ex-US, EM vs developed, duration, TIPS vs nominals, high yield vs investment grade).
 Each leg uses the SAA's own within-block split. The diversifiers are funded from the reference mix so that they do

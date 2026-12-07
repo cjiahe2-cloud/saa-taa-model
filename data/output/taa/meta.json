@@ -2,28 +2,28 @@
   "inputs_snapshot": "2026-10-31_5",
   "as_of": "2026-10-31",
   "ic_used": {
-    "momentum": 0.07930217787926404,
-    "value": -0.009610917113626468,
-    "carry": 0.013443194673871886,
-    "macro": 0.017729631752400145,
-    "sentiment": 0.0586083770991027
+    "momentum": 0.0756443207465606,
+    "value": -0.008094931316530123,
+    "carry": 0.012804597909180081,
+    "macro": 0.019667045362808288,
+    "sentiment": 0.05239191003403588
   },
   "te_budget": 0.02,
   "live_te": {
-    "main": 0.00916617332245942
+    "main": 0.008274216903052498
   },
   "total_active_risk_limit": 0.03,
   "live_total_te": {
-    "main": 0.020504456234028814
+    "main": 0.020109706881914536
   },
   "live_total_scale": {
     "main": 1.0
   },
   "total_risk_basis": "SAA CMA covariance; SAA active weights vs the reference plus the TAA tilts",
   "te_bias": {
-    "bias_statistic": 1.1333913221202276,
-    "realised_te": 0.014607873773919625,
-    "ex_ante_te_rms": 0.0131934223808403
+    "bias_statistic": 1.1398621553298038,
+    "realised_te": 0.014599236932649138,
+    "ex_ante_te_rms": 0.012817520047042518
   },
   "overlay_example": {
     "eq_vs_govt": {
@@ -68,5 +68,5 @@
     "credit_sloos": "credit",
     "vix": "fear"
   },
-  "generated": "2026-12-07 08:29"
+  "generated": "2026-12-07 22:16"
 }

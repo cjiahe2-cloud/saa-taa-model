@@ -141,8 +141,8 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
   drawdown −31% vs −34%. The SAA beats the reference on 47% of paths, as expected of a slightly lower-risk
   portfolio (`outcomes.csv`).
 - **Risk budget by layer.** Of the live portfolio's 10.2% volatility, the reference contributes 10.0pp, the SAA
-  decisions −0.2pp and the TAA tilts +0.5pp. Active risk vs the reference is 2.1%, within the 3% total limit: 85%
-  from the SAA layer (full 2% budget used, mostly gold) and 15% from the TAA (1.0% of its 2% budget). The two
+  decisions −0.2pp and the TAA tilts +0.5pp. Active risk vs the reference is 2.0%, within the 3% total limit: 89%
+  from the SAA layer (full 2% budget used, mostly gold) and 11% from the TAA (0.9% of its 2% budget). The two
   layers are slightly negatively correlated (−0.2), so their risks partly offset (`risk_budget.csv`).
 - **Diversifiers are kept within budget.** Gold and commodities take 10% of risk; equities' share of risk falls
   by 16pp, growth's factor share by 7pp. The factor view is a diagnostic.
@@ -151,6 +151,8 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
 
 ## Governance (stated policy, `investor.policies` in `config/saa.yaml`)
 
+- **Derivatives:** for hedging only (e.g. FX forwards to hedge currency); never for leverage, short positions or
+  tactical views. The model holds none directly today (BNDX hedges its currency inside the fund).
 - **Currency:** foreign equities unhedged (diversifies a USD investor; the CMAs assume no currency return);
   non-USD government bonds hedged to USD; credit, gold and commodities are USD-priced.
 - **Rebalancing:** checked monthly; trades happen only when a block leaves its range. Equities ±3pp; other blocks
@@ -167,11 +169,13 @@ Tilts around the SAA, built the way the source framework describes: systematic s
 the information coefficient (IC), positions sized by risk budgeting, plus a documented discretionary overlay.
 
 1. **Nine decisions**, each a pair: overweight one leg, funded by underweighting the other. The portfolio stays
-   long-only and unlevered (no short positions, derivatives or leverage). *Between blocks:* equities vs
+   long-only and unlevered (no short positions or leverage; derivatives for hedging only, so none in the
+   TAA, whose tilts are views, not hedges). *Between blocks:* equities vs
    government bonds, credit vs government bonds, commodities vs the 65/35 mix, gold vs the 65/35 mix (the
    diversifiers are funded from the reference mix so that they do not cancel the equity view). *Within blocks:*
    US vs developed ex-US, EM vs developed, duration (7-10Y vs 1-3Y), TIPS vs nominals, high yield vs investment
-   grade.
+   grade. The last two are duration-matched: Treasuries in their legs cancel the rate bet, so each is a pure
+   inflation or credit-quality view.
 2. **Five signals**, scored in standard deviations:
    - *Momentum:* 12-month relative return divided by its volatility.
    - *Value:* how cheap the first leg looks vs the second, using the SAA's own building blocks rebuilt each
@@ -194,7 +198,7 @@ the information coefficient (IC), positions sized by risk budgeting, plus a docu
    per position, block and asset, and long-only. A position never goes against its own signal.
 5. **Risk limits by layer.** The SAA has 2% tracking error vs the reference and the TAA 2% vs the SAA. On top, a
    **3% total limit** applies to the live portfolio vs the reference (on the SAA's CMA covariance). If the tilts
-   would breach it, they are all scaled down pro rata; the SAA is never changed. Today the total is 2.1%.
+   would breach it, they are all scaled down pro rata; the SAA is never changed. Today the total is 2.0%.
 6. **Discretionary overlay.** Investment-committee score adjustments, each with a rationale and date, applied to
    the live tilts only. None are in force; an illustrative example (trimming equities vs government bonds by
    0.5 sd, which cuts that position from 5.0pp to 3.6pp) is shown as a what-if in the dashboard.
@@ -206,32 +210,34 @@ Signals and trades both use the month-end close. Every design choice, and each r
 
 | 65/35 SAA + TAA | Active return (net) | Tracking error | Information ratio | t-stat | Hit rate |
 |---|---|---|---|---|---|
-| Current model | +0.77% | 1.46% | 0.53 | 2.7 | 57% |
+| Current model | +0.74% | 1.46% | 0.51 | 2.6 | 59% |
+| Before duration-matched pairs | +0.77% | 1.46% | 0.53 | 2.7 | 57% |
 | Before the review fixes | +0.64% | 1.36% | 0.47 | 2.4 | 58% |
 
-The review fixes are listed in the decision log. The difference between the two rows is within noise: over 27
-years the standard error of an information ratio is about 0.19.
+The review fixes and the duration-matched pairs (TIPS vs nominals, HY vs IG) are listed in the decision log. The
+differences between the rows are within noise: over 27 years the standard error of an information ratio is about
+0.19.
 
 **What this shows:**
 - **Momentum does most of the work.** On its own it earns an IR of 0.37, and it is the only signal whose pooled
   IC is clearly significant (0.08, t-stat 2.8 clustered by month). The other signals add a little together; no
   single one is significant.
 - **Value, macro and sentiment have no proven edge on their own.** Value built from valuations has an IR of
-  −0.09 (the old 5-year price reversal −0.24); it worked until 2007 and has been near zero since. Macro is
-  slightly positive (0.05) once every series is lagged for publication. Sentiment has a positive IC but trades
-  so much (1.3× a year one-way) that 10bp costs turn +0.15% gross into −0.11%. At 6–12 month horizons, value
+  −0.08 (the old 5-year price reversal −0.26); it worked until 2007 and has been near zero since. Macro is
+  slightly positive (0.09) once every series is lagged for publication. Sentiment has a positive IC but trades
+  so much (1.2× a year one-way) that 10bp costs turn +0.15% gross into −0.10%. At 6–12 month horizons, value
   and carry look stronger and sentiment fades.
-- **The blends cannot be told apart.** IC weighting (0.53), an equal-weight blend (0.49), full mean-variance
-  sizing (0.53) and IC shrinkage toward a prior (0.47) all sit within one standard error; the t-stats of their
+- **The blends cannot be told apart.** IC weighting (0.51), an equal-weight blend (0.53), full mean-variance
+  sizing (0.54) and IC shrinkage toward a prior (0.48) all sit within one standard error; the t-stats of their
   return differences are all below 2. IC weighting is kept because it was chosen first, not because it won.
 - **The return is timing, not a static tilt**, but it is uneven: commodities, EM vs developed and gold supply
-  two-thirds of it, and 2009–19 added almost nothing (IR 0.05, vs 1.00 in 2000–08 and 0.65 since 2020).
-- **Costs and the risk model.** Breakeven cost is about 55bp per unit traded; at 30bp the IR falls to 0.29.
-  Realised tracking error (1.46%) runs above the ex-ante forecast (1.32%; bias statistic 1.13, where 1 is
+  two-thirds of it, and 2009–19 added almost nothing (IR 0.06, vs 0.90 in 2000–08 and 0.65 since 2020).
+- **Costs and the risk model.** Breakeven cost is about 56bp per unit traded; at 30bp the IR falls to 0.29.
+  Realised tracking error (1.46%) runs above the ex-ante forecast (1.28%; bias statistic 1.14, where 1 is
   accurate), mostly in crises.
 - **Risk is spread, but the budget is not used.** The 40% cap keeps any one decision from dominating (before the
   review, 78% of live TAA risk sat in commodities vs equities). The ±5pp limits bind first on the low-volatility
-  pairs, so the TAA averages about 1.3% ex-ante tracking error against its 2% budget.
+  pairs, so the TAA averages about 1.2% ex-ante tracking error against its 2% budget.
 - **Honest caveats.** The SAA is held at today's weights, and the total limit uses today's CMA covariance. Before
   ETFs existed, legs use documented proxies, and the TAA's design was revised on this same history.
 
@@ -251,11 +257,13 @@ Pedersen). Where it differs from how a large manager would run it:
 | Risk/sentiment | VIX only | Composites: investor positioning, fund flows, surveys, option skew | Free data only |
 | Value | US CAPE stands in for global equities; no value signal for commodities or gold | Country valuations, commodity fair-value models | Free data only |
 | Trading | Full monthly rebalance to target, flat 10bp cost | Cost-aware trading; fast signals smoothed | Costs absorb the risk/sentiment signal's edge; breakeven about 55bp |
-| Implementation | Physical ETFs; long-only; no derivatives or leverage | Futures overlays are common (source framework §2.9) | Investor policy |
+| Implementation | Physical ETFs; long-only; no leverage; derivatives for hedging only, so none in the TAA | Futures overlays are common (source framework §2.9) | Investor policy: tactical tilts are views, not hedges, so they cannot use futures |
+| Pair sizing | Dollar-neutral (+x pp in one leg, −x pp in the other); TIPS vs nominals and HY vs IG are also duration-matched, with Treasuries in their legs | Often beta- or duration-matched, so a pair isolates the relative view; credit-quality trades are sometimes also matched on spread risk (duration × spread) | Equities vs bonds is a beta bet by design. Before matching, HY vs IG behaved like −0.6 units of 7-10Y Treasuries and TIPS vs nominals like −0.4 (2000–26). HY vs IG is not matched on spread risk: credit vs government bonds carries the direction of credit. EM vs developed carries little hidden equity beta (0.2; equities and duration explain 5% of its variance) |
+| Currency | No FX decisions; foreign equities unhedged by policy, so the only dollar view is implicit in US vs ex-US | FX is a major TAA return source (carry and value signals), traded with forwards | The policy allows derivatives for hedging only, so FX forwards may hedge currency but not express a tactical FX view. Planned for a later stage: an FX hedging overlay using forwards |
 | Testing | Design revised on the same history; SAA held at today's weights | Out-of-sample hold-out and a live track record | Changes pre-registered in the decision log |
 | Breadth | Nine decisions (five within blocks) | Many decisions within asset classes: countries, sectors, styles, credit ratings (source framework, Belief 1) | Needs new assets in the universe; planned for Phase 4 |
 | Macro scenarios | None: macro enters only as a systematic signal | Monthly macro scenarios debated at a quarterly forum (source framework §2.5) | A qualitative committee process, not modelled |
-| Downside hedging | No long-volatility or option positions | Tactical long volatility and options (source framework §2.7) | Needs derivatives, which the investor policy excludes |
+| Downside hedging | No long-volatility or option positions | Tactical long volatility and options (source framework §2.7) | Options used purely as protection would count as hedging under the policy, but are not modelled; a tactical long-volatility view would not qualify |
 
 ## Quick start
 

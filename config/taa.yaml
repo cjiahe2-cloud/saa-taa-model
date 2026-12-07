@@ -2,7 +2,7 @@
 # TAA = tilts around the SAA (Phase 1 output). Each decision is a pair: overweight the first leg, funded by an
 # underweight of the second. Signals score it, the information coefficient (IC) sets confidence, and a
 # tracking-error budget sizes the positions (doc §2.2, Stage 2).
-# Long-only and unlevered: no short positions, no derivatives, no leverage. An asset can be underweighted at most
+# Long-only and unlevered: no short positions, no leverage; derivatives for hedging only, so none in the TAA. An asset can be underweighted at most
 # down to zero, and every tilt is self-funded, so weights always sum to 100%.
 
 # ---------------------------------------------------------------------------------------------
@@ -49,16 +49,24 @@ decisions:
     level: within
     long: {assets: {ust_int: 1.0}}
     short: {assets: {ust_short: 1.0}}
+  # TIPS vs nominals and HY vs IG are duration-matched (decided 2026-12-07, decisions.md "Pair construction"):
+  # each leg's effective duration (pair_durations below; HY, IG, TIPS from saa.yaml) is the same, so the pair
+  # carries no rate bet. Still dollar-neutral, long-only and self-funded.
   tips_vs_nominal:
     name: TIPS vs nominal Treasuries
     level: within
-    long: {assets: {tips: 1.0}}
-    short: {assets: {ust_int: 1.0}}
+    long: {assets: {tips: 1.0}}                         # 6.3y
+    short: {assets: {ust_int: 0.88, ust_short: 0.12}}   # 0.88 x 6.93 + 0.12 x 1.83 = 6.3y
   hy_vs_ig:
     name: High yield vs investment grade
     level: within
-    long: {assets: {hy: 1.0}}
-    short: {assets: {ig: 1.0}}
+    long: {assets: {hy: 0.54, ust_int: 0.46}}           # 0.54 x 3.2 + 0.46 x 6.93 = 4.9y
+    short: {assets: {ig: 0.54, ust_short: 0.46}}        # 0.54 x 7.6 + 0.46 x 1.83 = 4.9y
+
+# Effective durations of the Treasury legs used to duration-match pairs (HY, IG and TIPS: saa.yaml).
+pair_durations:
+  ust_short: {value: 1.83, source: "iShares SHY effective duration 1.83y (ishares.com, 4 Dec 2026)"}
+  ust_int:   {value: 6.93, source: "iShares IEF effective duration 6.93y (ishares.com, 4 Dec 2026)"}
 
 # ---------------------------------------------------------------------------------------------
 # Signals. All end up as scores in standard-deviation units, clipped to +/- clip.

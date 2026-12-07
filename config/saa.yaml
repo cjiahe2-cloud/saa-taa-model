@@ -25,7 +25,7 @@ investor:
     max_volatility: reference
     max_tracking_error: 0.02         # ex-ante TE of SAA vs reference; TAA has a further 2% vs the SAA
     max_equity_beta: reference
-  constraints: "Long-only, no leverage, public markets only (private markets out of scope), no liabilities"
+  constraints: "Long-only, no leverage, derivatives for hedging only, public markets only (private markets out of scope), no liabilities"
   review_cycle: "Annual SAA review; CMA inputs refreshed via a new dated snapshot (scripts/snapshot_inputs.py)"
   # Stage E2 governance (stated policy; see docs/decisions.md). Not simulated: the stress tests and outcome
   # simulation reset to SAA weights every month.

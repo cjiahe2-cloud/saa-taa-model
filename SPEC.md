@@ -174,7 +174,8 @@ Settings: `config/taa.yaml`. Pipeline: `scripts/run_taa.py` (after `run_saa.py`)
 
 ### Design choices (agreed 2026-11-23)
 1. **Tilts between and within blocks**: nine pair decisions (overweight one leg, funded by underweighting the
-   other). Long-only and unlevered: no short positions, derivatives or leverage (confirmed 2026-12-06).
+   other). Long-only and unlevered: no short positions or leverage (confirmed 2026-12-06); derivatives for hedging
+   only (clarified 2026-12-07), so none in the TAA.
 2. **Macro composite**: four FRED indicators at first; eight (two per theme, as in the doc) since 2026-12-06,
    with risk/sentiment (VIX) as a separate fifth signal.
 3. **Walk-forward IC estimation and a TAA backtest.**
