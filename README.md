@@ -244,6 +244,9 @@ Pedersen). Where it differs from how a large manager would run it:
 | Trading | Full monthly rebalance to target, flat 10bp cost | Cost-aware trading; fast signals smoothed | Costs absorb the risk/sentiment signal's edge |
 | Implementation | Physical ETFs; long-only; no derivatives or leverage | Futures overlays are common (source framework §2.9) | Investor policy |
 | Testing | Design and ICs chosen on the same history; SAA held at today's weights | Out-of-sample hold-out and a live track record | Documented in the decision log |
+| Breadth | Nine decisions (five within blocks) | Many decisions within asset classes: countries, sectors, styles, credit ratings (source framework, Belief 1) | Needs new assets in the universe; planned for Phase 4 |
+| Macro scenarios | None: macro enters only as a systematic signal | Monthly macro scenarios debated at a quarterly forum (source framework §2.5) | A qualitative committee process, not modelled |
+| Downside hedging | No long-volatility or option positions | Tactical long volatility and options (source framework §2.7) | Needs derivatives, which the investor policy excludes |
 
 ## Quick start
 

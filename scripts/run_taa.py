@@ -23,6 +23,14 @@ from saataa.taa.ic import ic_table, walk_forward_ic
 OUT = OUTPUT_DIR / "taa"
 
 
+def stats_row(res) -> dict:
+    """Backtest statistics for one overlay run, with the limit and solver diagnostics."""
+    return {**active_stats(res.net, res.gross, res.turnover, res.te),
+            "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean()),
+            "Risk cap binding (% of months)": float((res.capped > 0).mean()),
+            "Solver fallbacks (months)": int(res.fallback.sum())}
+
+
 def main(snapshot_name: str | None = None) -> None:
     snap = snapshot.activate(snapshot_name)
     print(f"Inputs: snapshot {snap.name}")
@@ -107,9 +115,7 @@ def main(snapshot_name: str | None = None) -> None:
     for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
         res = run_overlay(P, returns, pr, sigs, ic_wf, saa, block_of, cfg, total=total_for(p))
-        stats.append({"profile": p, "variant": "IC-weighted (walk-forward)",
-                      **active_stats(res.net, res.gross, res.turnover, res.te),
-                      "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean())})
+        stats.append({"profile": p, "variant": "IC-weighted (walk-forward)", **stats_row(res)})
         rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(
             profile=p, variant="IC-weighted (walk-forward)"))
         contrib.append(res.contrib.sum().rename("total").to_frame().assign(
@@ -134,9 +140,7 @@ def main(snapshot_name: str | None = None) -> None:
             ics = {s: pd.Series(fixed if s in use else 0.0, index=returns.index) for s in sigs_rev}
             cfg_v = cfg
         res = run_overlay(P, returns, pr, sigs_rev, ics, saa, block_of, cfg_v, total=total_for(MAIN))
-        stats.append({"profile": MAIN, "variant": name,
-                      **active_stats(res.net, res.gross, res.turnover, res.te),
-                      "Total limit binding (% of months)": float((res.scale < 1 - 1e-9).mean())})
+        stats.append({"profile": MAIN, "variant": name, **stats_row(res)})
         rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(profile=MAIN, variant=name))
         print(f"  {name:22s} IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"active {stats[-1]['Active return (net)']:.2%}")

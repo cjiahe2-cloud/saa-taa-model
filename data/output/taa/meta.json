@@ -5,16 +5,16 @@
     "momentum": 0.08752138070920994,
     "value": -0.009610917113626468,
     "carry": 0.007873451379603774,
-    "macro": 0.015310223965742352,
+    "macro": 0.008627584723618,
     "sentiment": 0.050669187619252945
   },
   "te_budget": 0.02,
   "live_te": {
-    "main": 0.011858437521116661
+    "main": 0.011848434268573812
   },
   "total_active_risk_limit": 0.03,
   "live_total_te": {
-    "main": 0.02478262172771682
+    "main": 0.02467075602257069
   },
   "live_total_scale": {
     "main": 1.0
@@ -23,7 +23,7 @@
   "overlay_example": {
     "eq_vs_govt": {
       "score_adjust": -0.5,
-      "rationale": "Illustrative only. The value signal (5-year reversal) currently scores equities vs government bonds at about -2 sd, but has no weight because its IC is negative. A committee could judge that equity valuations are stretched beyond what momentum reflects, and trim the systematic score by half a standard deviation.",
+      "rationale": "Illustrative only. The valuation-based value signal scores equities vs government bonds at about -1.8 sd (CAPE earnings yield vs real bond yield, compared with its own 10 years), but has no weight because its walk-forward IC is not positive. A committee could judge that equity valuations matter more than the measured IC suggests, and trim the systematic score by half a standard deviation.",
       "date": "2026-12-06"
     }
   },
@@ -64,5 +64,5 @@
     "credit_sloos": "credit",
     "vix": "fear"
   },
-  "generated": "2026-12-06 21:35"
+  "generated": "2026-12-07 08:14"
 }

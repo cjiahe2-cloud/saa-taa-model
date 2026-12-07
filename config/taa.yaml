@@ -121,7 +121,7 @@ signals:
         name: Growth (Initial jobless claims, 4-week avg, 3m % change; up = weaker)
         series: IC4WSA
         transform: pct_change_3m
-        lag: 0
+        lag: 1                           # weekly: the month's last week is published after month-end
         theme: growth
         orient: -1
       inflation_cpi:
@@ -156,7 +156,7 @@ signals:
         name: Credit conditions (Chicago Fed NFCI, 3m change; up = tighter)
         series: NFCI
         transform: change_3m
-        lag: 0
+        lag: 1                           # weekly: the month's last week is published after month-end
         theme: credit
         orient: 1
       credit_sloos:
@@ -231,7 +231,8 @@ sizing:
 
 backtest:
   start: 2000-01-31                  # first month with positions; ICs use all history before it
-  cost_bps: 10                       # one-way, per unit of asset-level turnover
+  cost_bps: 10                       # per unit traded (buys and sells each pay it)
+  # Execution: signals and trades both use the month-end close; no implementation delay is modelled.
 
 # ---------------------------------------------------------------------------------------------
 # Discretionary overlay (doc §2.2): investment-committee adjustments to a decision's combined score, applied to
@@ -246,7 +247,8 @@ overlay_example:
   eq_vs_govt:
     score_adjust: -0.5
     rationale: >-
-      Illustrative only. The value signal (5-year reversal) currently scores equities vs government bonds at
-      about -2 sd, but has no weight because its IC is negative. A committee could judge that equity valuations
-      are stretched beyond what momentum reflects, and trim the systematic score by half a standard deviation.
+      Illustrative only. The valuation-based value signal scores equities vs government bonds at about -1.8 sd
+      (CAPE earnings yield vs real bond yield, compared with its own 10 years), but has no weight because its
+      walk-forward IC is not positive. A committee could judge that equity valuations matter more than the
+      measured IC suggests, and trim the systematic score by half a standard deviation.
     date: 2026-12-06
