@@ -195,3 +195,104 @@ def test_macro_themes_orientation_and_partial_data():
     assert out.loc[t, "x"] == pytest.approx((z.loc[t, "a"] + z.loc[t, "b"]) / np.sqrt(2))
     assert out.loc[t, "y"] == pytest.approx(-z.loc[t, "c"])
     assert out["n"].isna().all()                                           # no signs -> blank
+
+
+# ---------------------------------------------------------------- review fixes (2026-12-07)
+from saataa.taa.backtest import run_overlay  # noqa: E402
+from saataa.taa.ic import clustered_t, shrink_ic  # noqa: E402
+
+
+def test_decision_matrix_block_mix_leg():
+    d = {"b_vs_mix": {"long": {"block": "B"}, "short": {"blocks": {"A": 0.65, "B": 0.35}}}}
+    P = sg.decision_matrix(d, W)
+    assert P.loc["b_vs_mix", "a1"] == pytest.approx(-0.65 * 0.6)       # mix leg: block weight x within-block split
+    assert P.loc["b_vs_mix", "b1"] == pytest.approx(0.5 - 0.35 * 0.5)  # long and short legs net on shared assets
+    assert P.loc["b_vs_mix"].sum() == pytest.approx(0)
+
+
+def test_combine_standardised_score_has_unit_scale():
+    scores = {"m": pd.Series({"x": 1.0, "y": 1.0}), "c": pd.Series({"x": 1.0, "y": np.nan})}
+    score, _ = combine(scores, {"m": 0.05, "c": 0.05}, standardise=True)
+    assert score["x"] == pytest.approx(np.sqrt(2))                     # two agreeing signals: sum / sqrt(n)
+    assert score["y"] == pytest.approx(1.0)                            # one signal: unchanged
+    score, _ = combine({"m": pd.Series({"x": 2.5}), "c": pd.Series({"x": 2.5})}, {"m": 0.05, "c": 0.05},
+                       standardise=True, clip=3.0)
+    assert score["x"] == pytest.approx(3.0)                            # clipped
+
+
+def test_ic_reference_makes_risk_scale_with_ic():
+    P = sg.decision_matrix(DECISIONS, W)
+    saa = pd.Series({"a1": 0.30, "a2": 0.20, "b1": 0.25, "b2": 0.25})
+    score = pd.Series({"a_vs_b": 0.05, "a1_vs_a2": -0.05})             # weak: no limit binds
+    hi, lo = pd.Series(0.06, index=list(DECISIONS)), pd.Series(0.03, index=list(DECISIONS))
+    old = [size_positions(score, ic, _cov(), P, saa, BLOCK_OF, SIZING).position for ic in (hi, lo)]
+    assert np.allclose(old[0], old[1], atol=1e-6)                      # mean-IC calibration: IC level cancels
+    cfg = {**SIZING, "ic_reference": 0.05}
+    new = [size_positions(score, ic, _cov(), P, saa, BLOCK_OF, cfg).position for ic in (hi, lo)]
+    assert np.allclose(new[1], new[0] / 2, atol=1e-6)                  # half the IC, half the position
+
+
+def test_risk_share_cap():
+    w = pd.DataFrame({"A": [0.5, 0.5, 0, 0], "B": [0, 0, 0.5, 0.5]}, index=ASSETS)
+    dec = {**DECISIONS, "b1_vs_b2": {"long": {"assets": {"b1": 1.0}}, "short": {"assets": {"b2": 1.0}}}}
+    P = sg.decision_matrix(dec, w)
+    cov = pd.DataFrame(np.diag([0.20, 0.05, 0.05]) ** 2, index=list(dec), columns=list(dec))
+    saa = pd.Series(0.25, index=ASSETS)
+    score = pd.Series({"a_vs_b": 2.0, "a1_vs_a2": 0.5, "b1_vs_b2": 0.5})
+    ic = pd.Series(0.05, index=list(dec))
+    loose = {**SIZING, "max_position": 0.5, "max_active_block": 0.5, "max_active_asset": 0.25}
+    t0 = size_positions(score, ic, cov, P, saa, BLOCK_OF, loose)
+    assert t0.risk_share.max() > 0.6 and t0.capped == 0
+    t1 = size_positions(score, ic, cov, P, saa, BLOCK_OF, {**loose, "max_risk_share": 0.4})
+    assert t1.risk_share.max() <= 0.4 + 2e-3 and t1.capped >= 1
+    assert t1.position["a_vs_b"] > 0                                   # trimmed, not reversed
+    assert t1.position["a1_vs_a2"] >= t0.position["a1_vs_a2"] - 1e-6    # freed budget can be re-used
+
+
+def test_shrink_ic():
+    ic, months = pd.Series([0.10, np.nan, -0.20]), pd.Series([120, 0, 120])
+    s = shrink_ic(ic, months, prior=0.05, k=120)
+    assert s[0] == pytest.approx(0.075) and np.isnan(s[1]) and s[2] == 0.0   # floored at zero
+
+
+def test_clustered_t_does_not_count_duplicate_decisions_twice():
+    rng = np.random.default_rng(1)
+    idx = pd.date_range("2000-01-31", periods=200, freq="ME")
+    x1 = rng.standard_normal(200)
+    y1 = 0.2 * x1 + rng.standard_normal(200)
+    x = pd.DataFrame({"d1": x1, "d2": x1}, index=idx)                  # two perfectly correlated decisions
+    y = pd.DataFrame({"d1": y1, "d2": y1}, index=idx)
+    ic, t, n = clustered_t(x, y)
+    _, t_one, _ = clustered_t(x[["d1"]], y[["d1"]])
+    assert n == 400 and t == pytest.approx(t_one, rel=1e-6)             # naive IC x sqrt(n) would be sqrt(2) larger
+    assert ic == pytest.approx(np.corrcoef(x1, y1)[0, 1], abs=0.02)
+
+
+def _overlay_inputs(returns):
+    P = sg.decision_matrix(DECISIONS, W)
+    pr = sg.pair_returns(P, returns)
+    vol = sg.pair_vol(pr, 24)
+    sigs = {"momentum": sg.momentum(pr, vol, 12).clip(-3, 3)}
+    ics = {"momentum": pd.Series(0.05, index=returns.index)}
+    cfg = {"signals": {"clip": 3.0}, "backtest": {"start": returns.index[40], "cost_bps": 10},
+           "sizing": {**SIZING, "cov_window_months": 36, "cov_min_months": 24, "standardise_score": True,
+                      "ic_reference": 0.05, "max_risk_share": 0.4}}
+    saa = pd.Series({"a1": 0.30, "a2": 0.20, "b1": 0.25, "b2": 0.25})
+    return P, pr, sigs, ics, saa, cfg
+
+
+def test_run_overlay_no_look_ahead_and_costs():
+    rng = np.random.default_rng(2)
+    idx = pd.date_range("2000-01-31", periods=90, freq="ME")
+    returns = pd.DataFrame(rng.normal(0.005, 0.03, (90, 4)), index=idx, columns=ASSETS)
+    P, pr, sigs, ics, saa, cfg = _overlay_inputs(returns)
+    res = run_overlay(P, returns, pr, sigs, ics, saa, BLOCK_OF, cfg)
+    t = idx[60]
+    later = returns.copy()
+    later.loc[idx[61]:] = rng.normal(0.0, 0.10, later.loc[idx[61]:].shape)   # change everything after t
+    P2, pr2, sigs2, ics2, _, _ = _overlay_inputs(later)
+    res2 = run_overlay(P2, later, pr2, sigs2, ics2, saa, BLOCK_OF, cfg)
+    pd.testing.assert_frame_equal(res.positions.loc[:t], res2.positions.loc[:t])
+    # costs: 10bp on every unit bought or sold
+    assert np.allclose(res.gross.values - res.net.values, res.turnover.values * 10 / 1e4)
+    assert res.turnover.iloc[0] == pytest.approx(res.active.iloc[0].abs().sum())

@@ -9,7 +9,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("TAA Backtest",
            "Walk-forward: each month-end the tilts are sized only with data known at that date and earn the next "
            "month's return. Active return vs the SAA, net of costs. Hypothetical.")
-st.info("**Work in progress.** The TAA signals, backtest and risk limits are built and follow the source framework; an independent review is next. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA follows the source framework and has been independently reviewed; the review fixes are applied. A write-up is next. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -32,8 +32,8 @@ c[3].metric("Hit rate", f"{bt['Hit rate']:.0%}", delta="months beating the SAA",
 c[4].metric("Turnover (one-way, annual)", f"{bt['Turnover (one-way, annual)']:.0%}",
             delta=f"max drawdown {bt['Max active drawdown']:.1%}", delta_color="off", delta_arrow="off")
 st.caption(f"SAA for the {d['label']} reference, {bt['Start']} to {bt['End']} ({int(bt['Months'])} months). The SAA is held at "
-           "today's weights, so the test measures the tilts only. Costs: "
-           f"{cfg['backtest']['cost_bps']}bp per unit of one-way turnover.")
+           f"today's weights, so the test measures the tilts only. Costs: {cfg['backtest']['cost_bps']}bp on every "
+           "unit bought or sold. Signals and trades both use the month-end close.")
 
 # ---------------------------------------------------------------- cumulative active return
 st.subheader("Cumulative active return vs the SAA")
@@ -179,8 +179,8 @@ style(fig, height=260, yfmt=".1%")
 fig.update_yaxes(rangemode="tozero")
 st.plotly_chart(fig, width="stretch")
 st.caption(f"Tracking error rises with signal strength and confidence. It averaged {te.mean():.1%} (peak "
-           f"{te.max():.1%}): the {m['te_budget']:.0%} budget is a ceiling, and the ±5pp position limits and long-only "
-           "constraint usually bind first." + (
+           f"{te.max():.1%}): the {m['te_budget']:.0%} budget is a ceiling. The ±5pp limits bind first on the "
+           "low-volatility pairs, and the 40% cap per decision limits the most volatile ones." + (
                f" The total limit binds in {(tt['scale'] < 1 - 1e-9).mean():.0%} of months, when the tilts point the "
                "same way as the SAA's own active bets; the tilts are then scaled down." if "scale" in tt else ""))
 

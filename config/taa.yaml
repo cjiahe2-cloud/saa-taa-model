@@ -10,6 +10,8 @@
 # (underweighted; never sold short). A negative position reverses the two. Legs are asset weights inside the leg
 # (renormalised to 1).
 #   level: between = moves block weights; within = moves weights inside one block
+# Diversifiers (commodities, gold) are funded from the 65/35 reference mix, so they do not cancel the
+# equities-vs-bonds view (review fix B4, 2026-12-07).
 # ---------------------------------------------------------------------------------------------
 decisions:
   eq_vs_govt:
@@ -22,16 +24,16 @@ decisions:
     level: between
     long: {block: credit}
     short: {block: govt_bonds}
-  commod_vs_eq:
-    name: Commodities vs equities
+  commod_vs_ref:
+    name: Commodities vs 65/35 mix
     level: between
     long: {block: commodities}
-    short: {block: equities}
-  gold_vs_govt:
-    name: Gold vs government bonds
+    short: {blocks: {equities: 0.65, govt_bonds: 0.35}}
+  gold_vs_ref:
+    name: Gold vs 65/35 mix
     level: between
     long: {block: gold}
-    short: {block: govt_bonds}
+    short: {blocks: {equities: 0.65, govt_bonds: 0.35}}
   us_vs_dmxus:
     name: US vs developed ex-US equities
     level: within
@@ -96,9 +98,9 @@ signals:
     skip_months: 12
   carry:
     # Yield advantage of the first leg over the second (FRED, %). Decisions not listed have no free carry
-    # history (equity dividend yields, commodity roll yields) and use the other signals only.
+    # history (equity dividend yields, commodity roll yields) and use the other signals only. Gold vs the 65/35 mix
+    # has none either: the mix is mostly equities.
     credit_vs_govt:  {plus: [DBAA], minus: [DGS10], note: "Baa yield - 10Y Treasury (credit spread)"}
-    gold_vs_govt:    {plus: [], minus: [DGS10], note: "Gold earns no yield: minus the 10Y Treasury yield"}
     duration:        {plus: [DGS10], minus: [DGS2], note: "10Y - 2Y Treasury slope (roll-down)"}
     tips_vs_nominal: {plus: [CPI_YOY], minus: [T10YIE], note: "Realised inflation - 10Y breakeven"}
     hy_vs_ig:        {plus: [DBAA], minus: [DAAA], note: "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"}
@@ -169,11 +171,12 @@ signals:
         orient: 1
     themes: [growth, inflation, policy, credit]
     #                  growth  inflation  policy  credit      (+1 = theme high favours the first leg)
+    # Diversifiers vs the 65/35 mix: signs follow the larger part of the funding leg (equities).
     signs:
       eq_vs_govt:      [ 1,     1,        -1,     -1]
       credit_vs_govt:  [ 1,     0,        -1,     -1]
-      commod_vs_eq:    [ 0,     1,         0,      0]
-      gold_vs_govt:    [ 0,     1,        -1,      1]
+      commod_vs_ref:   [ 0,     1,         0,      0]
+      gold_vs_ref:     [-1,     1,        -1,      1]
       us_vs_dmxus:     [ 0,     0,         0,      0]
       em_vs_dm:        [ 1,     0,        -1,     -1]
       duration:        [-1,    -1,         0,      1]
@@ -194,8 +197,8 @@ signals:
     signs:
       eq_vs_govt:      [-1]
       credit_vs_govt:  [-1]
-      commod_vs_eq:    [ 0]
-      gold_vs_govt:    [ 1]
+      commod_vs_ref:   [ 0]
+      gold_vs_ref:     [ 1]
       us_vs_dmxus:     [ 1]
       em_vs_dm:        [-1]
       duration:        [ 1]
@@ -223,7 +226,10 @@ sizing:
   # if the total would breach this limit, all TAA tilts are scaled down pro rata. The SAA is never changed.
   total_active_risk: 0.03
   full_budget_score: 0.75
-  max_position: 0.05                 # |position| per decision (and its sign must match its signal)
+  ic_reference: 0.05                 # lambda calibrated at this IC: total risk scales with measured IC (B3)
+  standardise_score: true            # combined score rescaled to unit variance (B1)
+  max_risk_share: 0.40               # max share of TAA tracking-error variance per decision (B2; 1/n if n < 3)
+  max_position: 0.05                 # |position| per decision, a backstop (its sign must match its signal)
   max_active_block: 0.05             # |TAA - SAA| per block
   max_active_asset: 0.05             # |TAA - SAA| per asset
   cov_window_months: 60

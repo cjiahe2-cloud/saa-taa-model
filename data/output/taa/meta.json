@@ -2,19 +2,19 @@
   "inputs_snapshot": "2026-10-31_5",
   "as_of": "2026-10-31",
   "ic_used": {
-    "momentum": 0.08752138070920994,
+    "momentum": 0.07930217787926404,
     "value": -0.009610917113626468,
-    "carry": 0.007873451379603774,
-    "macro": 0.008627584723618,
-    "sentiment": 0.050669187619252945
+    "carry": 0.013443194673871886,
+    "macro": 0.017729631752400145,
+    "sentiment": 0.0586083770991027
   },
   "te_budget": 0.02,
   "live_te": {
-    "main": 0.011848434268573812
+    "main": 0.00916617332245942
   },
   "total_active_risk_limit": 0.03,
   "live_total_te": {
-    "main": 0.02467075602257069
+    "main": 0.020504456234028814
   },
   "live_total_scale": {
     "main": 1.0
@@ -30,7 +30,6 @@
   "overlay": {},
   "carry_notes": {
     "credit_vs_govt": "Baa yield - 10Y Treasury (credit spread)",
-    "gold_vs_govt": "Gold earns no yield: minus the 10Y Treasury yield",
     "duration": "10Y - 2Y Treasury slope (roll-down)",
     "tips_vs_nominal": "Realised inflation - 10Y breakeven",
     "hy_vs_ig": "Baa - Aaa yield (quality spread; ICE HY/IG history not free)"
@@ -64,5 +63,5 @@
     "credit_sloos": "credit",
     "vix": "fear"
   },
-  "generated": "2026-12-07 08:14"
+  "generated": "2026-12-07 08:19"
 }
