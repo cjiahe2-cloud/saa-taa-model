@@ -123,6 +123,14 @@ valuation-based value signal and an eight-indicator macro signal, following the 
 | 2026-12-06 | Result: macro and sentiment | First and only run (snapshot 2026-10-31_5; SAA unchanged). Macro: pooled IC +0.015, IR alone 0.00 → 0.10. Sentiment: pooled IC +0.051 (positive in every year), gross +0.19% but turnover 2.6×/yr, net IR −0.06. Main TAA IR 0.48 → 0.47 (active +0.64%, TE 1.36%); equal-weight blend of five signals 0.54; full mean-variance 0.44; total limit binds in 5% of months. Live: risk share still 79% in commodities vs equities | Reported as found. Equal weights beating IC weights supports the signal-weights review item | Recorded |
 | 2026-12-06 | Macro: no tuning | Indicators, transforms, lags and signs fixed above before the first run; IC weighting unchanged. New FRED series added by extending snapshot 2026-10-31_4 (existing data unchanged) | Same rule as value | Decided |
 
+## Pair construction (2026-12-07)
+
+Recorded and committed before the run that tests it.
+
+| Date | Parameter | Decision | Rationale | Status |
+|---|---|---|---|---|
+| 2026-12-07 | Duration-matched pairs | TIPS vs nominals and HY vs IG get legs with equal effective duration (rate-neutral), staying dollar-neutral, long-only and self-funded. TIPS vs nominals: TIPS (6.3y) funded by 0.88 UST 7-10Y + 0.12 UST 1-3Y (6.3y). HY vs IG: 0.54 HY + 0.46 UST 7-10Y (4.9y) vs 0.54 IG + 0.46 UST 1-3Y (4.9y). Durations: iShares effective durations (HY 3.2, IG 7.6, TIPS 6.3 from saa.yaml; IEF 6.93, SHY 1.83 as of 4 Dec 2026), held fixed over the backtest. Signals unchanged. Other pairs unchanged | Construction, not performance. Measured on 2000–26 returns, the dollar-neutral pairs behaved like −0.64 (HY vs IG) and −0.36 (TIPS) units of 7-10Y Treasuries: mostly a rate bet the signals do not forecast, and one that interferes with the duration decision. Market practice measures credit by excess return over duration-matched Treasuries and sets breakeven trades duration-neutral. Duration (factsheet) weights, not regression betas: no fitted parameters and no look-ahead. TIPS vs nominals had negative ICs before this change; it is made on exposure grounds, and the result is reported whatever it is. Not done: spread-risk (duration × spread) matching for HY vs IG, since credit vs government bonds already carries the direction of credit | Decided |
+
 ## TAA review fixes (2026-12-07)
 
 An independent review of the TAA found no look-ahead in the walk-forward core, but found problems in sizing and

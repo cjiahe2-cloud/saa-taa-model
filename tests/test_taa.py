@@ -296,3 +296,16 @@ def test_run_overlay_no_look_ahead_and_costs():
     # costs: 10bp on every unit bought or sold
     assert np.allclose(res.gross.values - res.net.values, res.turnover.values * 10 / 1e4)
     assert res.turnover.iloc[0] == pytest.approx(res.active.iloc[0].abs().sum())
+
+
+def test_duration_matched_pairs_have_equal_leg_durations():
+    from saataa.config import load_saa_config, load_yaml
+    cfg, saa = load_yaml("taa.yaml"), load_saa_config()["cma"]["conditional"]
+    dur = {k: v["value"] for k, v in cfg["pair_durations"].items()}
+    dur |= {k: v["value"] for k, v in saa["credit_duration_years"].items()}
+    dur["tips"] = saa["bond_maturity_years"]["tips"]["value"]
+    for k in ("tips_vs_nominal", "hy_vs_ig"):
+        legs = [cfg["decisions"][k][s]["assets"] for s in ("long", "short")]
+        assert all(sum(w.values()) == pytest.approx(1.0) for w in legs)          # dollar-neutral
+        d_long, d_short = (sum(w * dur[a] for a, w in leg.items()) for leg in legs)
+        assert d_long == pytest.approx(d_short, abs=0.1)                          # rate-neutral
