@@ -19,13 +19,19 @@ SIGNALS = ["momentum", "value", "carry", "macro", "sentiment"]
 def decision_matrix(decisions: dict, W: pd.DataFrame) -> pd.DataFrame:
     """Pair weights P (decision x asset): +long leg, -short leg, each leg summing to 1.
 
-    A {block: b} leg uses the SAA's within-block split (Stage 1); an {assets: {...}} leg uses the given weights.
+    A {block: b} leg uses the SAA's within-block split (Stage 1); a {blocks: {b: weight}} leg mixes several blocks,
+    each at its within-block split (e.g. the 65/35 reference); an {assets: {...}} leg uses the given weights.
     """
     P = pd.DataFrame(0.0, index=list(decisions), columns=W.index)
     for k, d in decisions.items():
         for side, sign in (("long", 1.0), ("short", -1.0)):
             leg = d[side]
-            w = W[leg["block"]] if "block" in leg else pd.Series(leg["assets"], dtype=float)
+            if "block" in leg:
+                w = W[leg["block"]]
+            elif "blocks" in leg:
+                w = sum(W[b] / W[b].sum() * float(x) for b, x in leg["blocks"].items())
+            else:
+                w = pd.Series(leg["assets"], dtype=float)
             w = w[w > 0] / w[w > 0].sum()
             P.loc[k, w.index] += sign * w.values
     return P

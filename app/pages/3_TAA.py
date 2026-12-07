@@ -8,7 +8,7 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("Tactical Asset Allocation",
            "Tilts around the SAA: momentum, value, carry, macro and risk/sentiment signals, weighted by their information "
            "coefficient and sized within a 2% tracking-error budget. Model output is hypothetical.")
-st.info("**Work in progress.** The TAA signals, backtest and risk limits are built and follow the source framework; an independent review is next. The SAA pages are complete.", icon=":material/construction:")
+st.info("**Work in progress.** The TAA follows the source framework and has been independently reviewed; the review fixes are applied. A write-up is next. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")
@@ -35,15 +35,16 @@ c[3].metric("Backtest active return (net)", f"{bt['Active return (net)']:+.2%}",
 c[4].metric("Backtest information ratio", f"{bt['Information ratio (net)']:.2f}",
             delta=f"hit rate {bt['Hit rate']:.0%}", delta_color="off", delta_arrow="off")
 st.caption(f"Signals as of **{m['as_of']}**. Backtest: walk-forward, net of {cfg['backtest']['cost_bps']}bp "
-           "one-way costs; see *TAA Backtest*.")
+           "on every unit bought or sold; see *TAA Backtest*.")
 
 with st.expander("How the TAA works", expanded=False):
     st.markdown(f"""
 **1. Decisions.** Nine pairs: overweight one leg, funded by underweighting the other. The portfolio stays
 long-only and unlevered (no short positions, derivatives or leverage). Four move weight *between* blocks (equities vs government bonds,
-credit vs government bonds, commodities vs equities, gold vs government bonds). Five move weight *within* blocks
+credit vs government bonds, commodities vs the 65/35 mix, gold vs the 65/35 mix). Five move weight *within* blocks
 (US vs developed ex-US, EM vs developed, duration, TIPS vs nominals, high yield vs investment grade).
-Each leg uses the SAA's own within-block split.
+Each leg uses the SAA's own within-block split. The diversifiers are funded from the reference mix so that they do
+not cancel the equities-vs-bonds view.
 
 **2. Signals**, each scored in standard deviations:
 - *Momentum:* the pair's 12-month relative return divided by its volatility.
@@ -52,7 +53,8 @@ Each leg uses the SAA's own within-block split.
   term premium; TIPS: expected inflation − breakeven; US vs ex-US and EM vs developed: dividend yields. Blank
   where there is no valuation measure (commodities, gold) or where it equals carry (credit spreads).
 - *Carry:* the first leg's yield advantage, compared with its own last 10 years. Available only where there
-  is free history, e.g. the credit spread or the 10Y-2Y slope.
+  is free history, e.g. the credit spread or the 10Y-2Y slope. Because it is compared with its own history, it
+  measures whether the spread is unusually wide, which is closer to value than to carry as most managers define it.
 - *Macro:* eight FRED indicators, two per theme: growth, inflation, monetary policy and credit conditions.
   Each decision maps the themes with an economic sign. Data are lagged for publication delay.
 - *Risk/sentiment:* the 3-month change in VIX. Rising fear favours government bonds, gold, the US and
@@ -60,12 +62,16 @@ Each leg uses the SAA's own within-block split.
 
 **3. Confidence = information coefficient (IC).** The IC is the correlation between a signal and the next month's
 risk-adjusted return. It is estimated walk-forward, pooled across decisions. Signals with IC ≤ 0 get no weight.
-A decision's combined score is the IC-weighted average of its signals.
+A decision's combined score is the IC-weighted sum of its signals, rescaled to one standard deviation, so a
+decision with fewer signals does not get a larger score.
 
 **4. Sizing = risk budgeting.** Expected active return = √12 × IC × score × pair volatility (Grinold).
-Each decision gets risk in proportion to IC × score, so stronger and more reliable views get more risk.
-Limits: {sz['tracking_error']:.0%} tracking error vs the SAA, at most ±{sz['max_position']:.0%} per position,
-±{sz['max_active_block']:.0%} per block and asset, long-only. A position never goes against its own signal.
+Each decision gets risk in proportion to IC × score, so stronger and more reliable views get more risk. The
+scale is set once at a reference IC of {sz['ic_reference']}: if measured ICs fall, the TAA takes less risk.
+Limits: {sz['tracking_error']:.0%} tracking error vs the SAA, at most {sz['max_risk_share']:.0%} of that risk in any one
+decision, ±{sz['max_position']:.0%} per position, block and asset, long-only. A position never goes against its own
+signal. In practice the ±{sz['max_position']:.0%} limits bind first on the low-volatility pairs, so the TAA uses well
+under its {sz['tracking_error']:.0%} budget.
 
 **5. Risk limits by layer.** SAA: {sz['tracking_error']:.0%} tracking error vs the reference. TAA:
 {sz['tracking_error']:.0%} vs the SAA. Total (SAA + TAA) vs the reference: at most {sz['total_active_risk']:.0%},
@@ -99,7 +105,23 @@ with left:
     fig.update_yaxes(autorange="reversed")
     st.plotly_chart(fig, width="stretch")
     st.caption("Positive = overweight the first-named leg and underweight the second by the same amount. "
-               f"Positions are capped at ±{lim:.0%}.")
+               f"Positions are capped at ±{lim:.0%}, and no decision takes more than {sz['max_risk_share']:.0%} "
+               "of the TAA's risk.")
+    # net block exposures: what the overlapping pairs add up to
+    bn, border = d["block_names"], d["blocks_order"]
+    net = (t["bw"][p]["TAA"] - t["bw"][p]["SAA"]).reindex(border).fillna(0.0)
+    net = net[net.abs() > 0.0005]
+    fig = go.Figure()
+    fig.add_bar(y=[bn[b] for b in net.index], x=net, orientation="h", marker=dict(cornerradius=4),
+                marker_color=[P["div"][2] if v > 0 else P["div"][0] for v in net],
+                hovertemplate="%{y}: %{x:+.1%}<extra></extra>")
+    fig.add_vline(x=0, line_color=P["muted"], line_width=1)
+    style(fig, height=220)
+    fig.update_xaxes(tickformat="+.0%", range=[-lim * 1.15, lim * 1.15], title="Net block tilt vs the SAA")
+    fig.update_yaxes(autorange="reversed")
+    st.plotly_chart(fig, width="stretch")
+    st.caption("What the pairs add up to. Several decisions share a leg, so the committee should judge the "
+               "portfolio by these net block tilts as well as by the individual decisions.")
 
 # ---------------------------------------------------------------- signal scores heatmap
 with right:
@@ -158,9 +180,8 @@ with c2:
     style(fig, height=340)
     fig.update_xaxes(tickformat="+.0%")
     st.plotly_chart(fig, width="stretch")
-    st.caption(f"Each asset stays within ±{sz['max_active_asset']:.0%} of the SAA and never goes below zero. "
-               "Credit tilts are small because the SAA holds little credit: you cannot underweight what you do "
-               "not own.")
+    st.caption(f"Each asset stays within ±{sz['max_active_asset']:.0%} of the SAA and never goes below zero: "
+               "an asset cannot be underweighted by more than the SAA holds.")
 
 # ---------------------------------------------------------------- overlay worked example (what-if only)
 ex, exb = t.get("overlay_ex"), t.get("overlay_ex_blocks")

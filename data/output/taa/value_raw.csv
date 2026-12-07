@@ -1,4 +1,4 @@
-date,eq_vs_govt,credit_vs_govt,commod_vs_eq,gold_vs_govt,us_vs_dmxus,em_vs_dm,duration,tips_vs_nominal,hy_vs_ig
+date,eq_vs_govt,credit_vs_govt,commod_vs_ref,gold_vs_ref,us_vs_dmxus,em_vs_dm,duration,tips_vs_nominal,hy_vs_ig
 1985-01-31,4.286275216378502,,,,,,,,
 1985-02-28,3.207296521832811,,,,,,,,
 1985-03-31,2.9204988885849925,,,,,,,,
