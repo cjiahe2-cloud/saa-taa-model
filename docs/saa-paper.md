@@ -39,7 +39,7 @@ The committee is asked to approve the strategic asset allocation (SAA) below as 
 - **Inflation measure:** US CPI (proxy for global inflation, USD base); expected inflation from 10Y breakevens, Cleveland Fed EXPINF10YR as cross-check.
 - **Reference portfolio:** 65% global equities / 35% government bonds, each split by market capitalisation. The reference is the fund's statement of risk appetite: the simplest portfolio it would be content to hold.
 - **Risk anchor:** SAA volatility ≤ reference; tracking error vs the reference ≤ 2%; equity beta ≤ reference (0.68).
-- **Constraints:** Long-only, no leverage, public markets only (private markets out of scope), no liabilities.
+- **Constraints:** Long-only, no leverage, derivatives for hedging only, public markets only (private markets out of scope), no liabilities.
 - **Scope:** reference-portfolio frameworks exist mainly to benchmark private-market and active risk. Private markets are out of scope, so this paper covers the public-markets policy portfolio only. A tactical (TAA) overlay exists in the model but is outside the scope of this review.
 
 ## 3. Capital market assumptions

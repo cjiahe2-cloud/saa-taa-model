@@ -2,7 +2,7 @@
 # TAA = tilts around the SAA (Phase 1 output). Each decision is a pair: overweight the first leg, funded by an
 # underweight of the second. Signals score it, the information coefficient (IC) sets confidence, and a
 # tracking-error budget sizes the positions (doc §2.2, Stage 2).
-# Long-only and unlevered: no short positions, no derivatives, no leverage. An asset can be underweighted at most
+# Long-only and unlevered: no short positions, no leverage; derivatives for hedging only, so none in the TAA. An asset can be underweighted at most
 # down to zero, and every tilt is self-funded, so weights always sum to 100%.
 
 # ---------------------------------------------------------------------------------------------

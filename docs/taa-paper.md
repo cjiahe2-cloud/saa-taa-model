@@ -39,7 +39,7 @@ The committee is asked to approve the tactical asset allocation (TAA) process, i
 | Total active risk vs the reference (SAA + TAA) | ≤ 3% (SAA's CMA covariance); if breached, all tilts are scaled down pro rata and the SAA is never changed |
 | Risk in any one decision | ≤ 40% of the TAA's tracking-error variance |
 | Position, block and asset limits | ±5pp per decision, ±5pp per block, ±5pp per asset |
-| Instruments | Physical ETFs only: long-only, no short positions, derivatives or leverage; every tilt is self-funded |
+| Instruments | Physical ETFs only: long-only, no short positions or leverage; derivatives are for hedging only, so the tilts use none; every tilt is self-funded |
 | Direction | A position never goes against its own signal |
 | Trading | Monthly, at the month-end close; costs assumed 10bp on every unit bought or sold |
 
@@ -218,7 +218,7 @@ Full-sample pooled IC with the return measured over the next 1 to 12 months; t-s
 - **Carry** is the yield gap compared with its own history, which measures whether a spread is unusually wide; most managers use the carry level. A level-carry version gives the same result.
 - **Free data only.** US data stand in for global macro; US CAPE for global equity valuation; no valuation measure for commodities or gold; VIX alone for sentiment.
 - **Breadth.** Nine decisions; practitioners run many more within asset classes. Planned for Phase 4.
-- **Implementation.** Full monthly rebalance to target at a flat cost; no derivatives, so no futures overlay or option hedging (investor policy).
+- **Implementation.** Full monthly rebalance to target at a flat cost. Derivatives are for hedging only (investor policy), so the tilts use no futures overlay; option hedging is not modelled.
 
 Full table: README, *Where the TAA deviates from industry practice*; design history: `docs/decisions.md`.
 

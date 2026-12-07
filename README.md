@@ -151,6 +151,8 @@ Other references, same process (`reference_sensitivity.csv`): 50/50 → SAA 34/3
 
 ## Governance (stated policy, `investor.policies` in `config/saa.yaml`)
 
+- **Derivatives:** for hedging only (e.g. FX forwards to hedge currency); never for leverage, short positions or
+  tactical views. The model holds none directly today (BNDX hedges its currency inside the fund).
 - **Currency:** foreign equities unhedged (diversifies a USD investor; the CMAs assume no currency return);
   non-USD government bonds hedged to USD; credit, gold and commodities are USD-priced.
 - **Rebalancing:** checked monthly; trades happen only when a block leaves its range. Equities ±3pp; other blocks
@@ -167,7 +169,8 @@ Tilts around the SAA, built the way the source framework describes: systematic s
 the information coefficient (IC), positions sized by risk budgeting, plus a documented discretionary overlay.
 
 1. **Nine decisions**, each a pair: overweight one leg, funded by underweighting the other. The portfolio stays
-   long-only and unlevered (no short positions, derivatives or leverage). *Between blocks:* equities vs
+   long-only and unlevered (no short positions or leverage; derivatives for hedging only, so none in the
+   TAA, whose tilts are views, not hedges). *Between blocks:* equities vs
    government bonds, credit vs government bonds, commodities vs the 65/35 mix, gold vs the 65/35 mix (the
    diversifiers are funded from the reference mix so that they do not cancel the equity view). *Within blocks:*
    US vs developed ex-US, EM vs developed, duration (7-10Y vs 1-3Y), TIPS vs nominals, high yield vs investment
@@ -251,11 +254,13 @@ Pedersen). Where it differs from how a large manager would run it:
 | Risk/sentiment | VIX only | Composites: investor positioning, fund flows, surveys, option skew | Free data only |
 | Value | US CAPE stands in for global equities; no value signal for commodities or gold | Country valuations, commodity fair-value models | Free data only |
 | Trading | Full monthly rebalance to target, flat 10bp cost | Cost-aware trading; fast signals smoothed | Costs absorb the risk/sentiment signal's edge; breakeven about 55bp |
-| Implementation | Physical ETFs; long-only; no derivatives or leverage | Futures overlays are common (source framework §2.9) | Investor policy |
+| Implementation | Physical ETFs; long-only; no leverage; derivatives for hedging only, so none in the TAA | Futures overlays are common (source framework §2.9) | Investor policy: tactical tilts are views, not hedges, so they cannot use futures |
+| Pair sizing | Dollar-neutral: +x pp in one leg, −x pp in the other | Often beta- or volatility-matched, so a pair isolates the relative view | Intended for equities vs bonds (a beta bet by design). Measured on 2000–26 monthly returns, two pairs carry a hidden duration bet: HY vs IG behaves like −0.6 units of 7-10Y Treasuries (plus equity beta 0.2), TIPS vs nominals like −0.4. EM vs developed carries little hidden equity beta (0.2; equities and duration explain 5% of its variance) |
+| Currency | No FX decisions; foreign equities unhedged by policy, so the only dollar view is implicit in US vs ex-US | FX is a major TAA return source (carry and value signals), traded with forwards | The policy allows derivatives for hedging only, so FX forwards may hedge currency but not express a tactical FX view. Planned for a later stage: an FX hedging overlay using forwards |
 | Testing | Design revised on the same history; SAA held at today's weights | Out-of-sample hold-out and a live track record | Changes pre-registered in the decision log |
 | Breadth | Nine decisions (five within blocks) | Many decisions within asset classes: countries, sectors, styles, credit ratings (source framework, Belief 1) | Needs new assets in the universe; planned for Phase 4 |
 | Macro scenarios | None: macro enters only as a systematic signal | Monthly macro scenarios debated at a quarterly forum (source framework §2.5) | A qualitative committee process, not modelled |
-| Downside hedging | No long-volatility or option positions | Tactical long volatility and options (source framework §2.7) | Needs derivatives, which the investor policy excludes |
+| Downside hedging | No long-volatility or option positions | Tactical long volatility and options (source framework §2.7) | Options used purely as protection would count as hedging under the policy, but are not modelled; a tactical long-volatility view would not qualify |
 
 ## Quick start
 

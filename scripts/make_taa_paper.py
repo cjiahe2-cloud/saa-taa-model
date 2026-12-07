@@ -166,8 +166,8 @@ def main() -> None:
     add(f"| Risk in any one decision | ≤ {sz['max_risk_share']:.0%} of the TAA's tracking-error variance |")
     add(f"| Position, block and asset limits | ±{sz['max_position'] * 100:.0f}pp per decision, "
         f"±{sz['max_active_block'] * 100:.0f}pp per block, ±{sz['max_active_asset'] * 100:.0f}pp per asset |")
-    add("| Instruments | Physical ETFs only: long-only, no short positions, derivatives or leverage; every tilt "
-        "is self-funded |")
+    add("| Instruments | Physical ETFs only: long-only, no short positions or leverage; derivatives are for "
+        "hedging only, so the tilts use none; every tilt is self-funded |")
     add("| Direction | A position never goes against its own signal |")
     add(f"| Trading | Monthly, at the month-end close; costs assumed {cfg['backtest']['cost_bps']}bp on every unit "
         "bought or sold |\n")
@@ -376,8 +376,8 @@ def main() -> None:
     add("- **Free data only.** US data stand in for global macro; US CAPE for global equity valuation; no "
         "valuation measure for commodities or gold; VIX alone for sentiment.")
     add("- **Breadth.** Nine decisions; practitioners run many more within asset classes. Planned for Phase 4.")
-    add("- **Implementation.** Full monthly rebalance to target at a flat cost; no derivatives, so no futures "
-        "overlay or option hedging (investor policy).\n")
+    add("- **Implementation.** Full monthly rebalance to target at a flat cost. Derivatives are for hedging only "
+        "(investor policy), so the tilts use no futures overlay; option hedging is not modelled.\n")
     add("Full table: README, *Where the TAA deviates from industry practice*; design history: `docs/decisions.md`.\n")
 
     add("## Appendix: reproducibility\n")
