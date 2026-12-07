@@ -9,7 +9,6 @@ from common import SIGNALS, color_map, header, load_taa, pal, style
 d = header("TAA Backtest",
            "Walk-forward: each month-end the tilts are sized only with data known at that date and earn the next "
            "month's return. Active return vs the SAA, net of costs. Hypothetical.")
-st.info("**Work in progress.** The TAA follows the source framework and has been independently reviewed; the review fixes are applied. A write-up is next. The SAA pages are complete.", icon=":material/construction:")
 t = load_taa()
 if t is None:
     st.info("Run `python scripts/run_taa.py` to build the TAA outputs.")

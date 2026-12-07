@@ -1,11 +1,13 @@
-"""Word version of the SAA paper: converts docs/saa-paper.md (headings, paragraphs, lists, tables, **bold**,
-*italic*, `code`) to docs/saa-paper.docx.
+"""Word version of a paper: converts docs/<name>-paper.md (headings, paragraphs, lists, tables, **bold**,
+*italic*, `code`) to docs/<name>-paper.docx (name: saa, the default, or taa).
 
-Usage:  pip install -e ".[paper]";  python scripts/paper_to_docx.py      (after scripts/make_saa_paper.py)
+Usage:  pip install -e ".[paper]";  python scripts/paper_to_docx.py [saa|taa]   (after make_saa_paper.py /
+        make_taa_paper.py)
 """
 from __future__ import annotations
 
 import re
+import sys
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -16,7 +18,8 @@ from docx.shared import Cm, Pt, RGBColor
 
 from saataa.config import ROOT
 
-SRC, OUT = ROOT / "docs" / "saa-paper.md", ROOT / "docs" / "saa-paper.docx"
+NAME = sys.argv[1] if len(sys.argv) > 1 else "saa"
+SRC, OUT = ROOT / "docs" / f"{NAME}-paper.md", ROOT / "docs" / f"{NAME}-paper.docx"
 FONT, ACCENT, HEADER_FILL, RULE = "Calibri", RGBColor(0x1F, 0x3A, 0x5F), "DCE3EC", "A0A8B4"
 INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
 

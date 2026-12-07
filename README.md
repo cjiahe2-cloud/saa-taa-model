@@ -5,8 +5,7 @@ practitioner process: start from a simple reference portfolio, expand the univer
 assumptions, and build the allocation with a two-stage hierarchical optimisation. Results are shown in an
 interactive dashboard.
 
-**Status:** SAA complete. TAA built and independently reviewed, with the review fixes applied; a TAA write-up
-is next.
+**Status:** SAA and TAA complete, each independently reviewed and written up as an investment-committee paper.
 
 **Live dashboard: [saa-taa-model.streamlit.app](https://saa-taa-model-l6h6rsmunrshpjaksi4yaj.streamlit.app)**
 (free hosting: if the app has been idle, click the wake-up button and allow about a minute to start).
@@ -32,21 +31,24 @@ An institutional-style portfolio optimiser, built in Python (NumPy, SciPy, panda
   returns, and tracking-error decomposition by block.
 - **Governance.** Dated decision log, frozen input snapshots, rebalancing and review rules, and an
   investment-committee [paper](docs/saa-paper.md) generated from the outputs.
+- **Tactical layer.** Five IC-weighted signals, risk-budgeted long-only tilts, a walk-forward backtest with
+  pre-registered robustness checks, and its own [TAA paper](docs/taa-paper.md).
 
-Also: a tactical layer (IC-weighted signals, risk-budgeted tilts, walk-forward backtest), a Streamlit dashboard and
-88 unit tests.
+Also: a Streamlit dashboard and 88 unit tests.
 
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | **1. SAA** | Reference portfolio → expanded universe → CMAs → two-stage hierarchical optimisation | ✅ done |
-| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | in progress (built and reviewed; write-up next) |
+| **2. TAA** | Momentum, value, carry and macro signals → walk-forward IC → risk-budgeted tilts around the SAA | ✅ done |
 | 3. Correlation & diversification | Hierarchical clustering; four macro factors (growth, duration, inflation, defensiveness); crisis analysis | planned (factor model already used for the SAA's factor risk report) |
 | 4. Implementation & monitoring | Trade list, rebalancing, attribution | planned |
 
 **Main deliverable: the [SAA paper](docs/saa-paper.md)** ([Word version](docs/saa-paper.docx)), an investment
-committee-style review of the 65/35 policy portfolio, generated from the model outputs.
+committee-style review of the 65/35 policy portfolio, generated from the model outputs. The
+**[TAA paper](docs/taa-paper.md)** ([Word version](docs/taa-paper.docx)) does the same for the tactical tilts:
+process, current positioning, track record, signal evidence and limitations.
 
 Design details: [SPEC.md](SPEC.md). Institutional SAA upgrade for a sovereign-style fund:
 [plan](docs/design/institutional-saa-plan.md), [decision log](docs/decisions.md).
@@ -266,7 +268,8 @@ python scripts/run_saa.py                            # CMAs -> SAA for the 65/35
 python scripts/run_taa.py                            # signals -> ICs -> live TAA + walk-forward backtest (~2 min)
 python scripts/run_risk_budget.py                    # risk budget by layer: reference -> SAA -> TAA
 python scripts/make_saa_paper.py                     # SAA paper (docs/saa-paper.md) from the outputs
-pip install -e ".[paper]" && python scripts/paper_to_docx.py   # optional: Word version of the paper
+python scripts/make_taa_paper.py                     # TAA paper (docs/taa-paper.md) from the outputs
+pip install -e ".[paper]" && python scripts/paper_to_docx.py saa   # optional: Word versions (saa or taa)
 streamlit run app/Home.py                            # dashboard at http://localhost:8501
 pytest                                               # unit tests
 ```
@@ -290,6 +293,7 @@ src/saataa/factors    four-factor model (factor risk report for the SAA; fuller 
 scripts/snapshot_inputs.py  download and freeze all inputs (dated snapshot)
 scripts/run_saa.py    Phase 1 pipeline
 scripts/run_taa.py    Phase 2 pipeline (run after run_saa.py)
+scripts/make_*_paper.py  SAA and TAA investment-committee papers (docs/), generated from the outputs
 app/                  Streamlit dashboard: SAA (incl. efficient frontier), CMAs, Building Blocks, TAA, TAA Backtest
 ```
 
