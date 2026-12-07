@@ -16,9 +16,10 @@ from saataa.data import snapshot, sources
 from saataa.data.returns import build_asset_returns
 from saataa.saa.cma import split_matrix
 from saataa.saa.risk_budget import cma_covariance
+from saataa.taa import sensitivity as sens
 from saataa.taa import signals as sg
 from saataa.taa.backtest import active_stats, run_overlay, tilt_at
-from saataa.taa.ic import ic_table, walk_forward_ic
+from saataa.taa.ic import ic_table, shrink_ic, walk_forward_ic
 
 OUT = OUTPUT_DIR / "taa"
 
@@ -115,6 +116,8 @@ def main(snapshot_name: str | None = None) -> None:
     for p in saa_cfg["profiles"]:
         saa = saa_w[(p, "SAA")].reindex(P.columns).fillna(0.0)
         res = run_overlay(P, returns, pr, sigs, ic_wf, saa, block_of, cfg, total=total_for(p))
+        if p == MAIN:
+            main_res = res
         stats.append({"profile": p, "variant": "IC-weighted (walk-forward)", **stats_row(res)})
         rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(
             profile=p, variant="IC-weighted (walk-forward)"))
@@ -145,6 +148,45 @@ def main(snapshot_name: str | None = None) -> None:
         print(f"  {name:22s} IR {stats[-1]['Information ratio (net)']:.2f}, "
               f"active {stats[-1]['Active return (net)']:.2%}")
 
+    # ------------------------------------------------------------------ sensitivities (reported only; review C)
+    sensitivities = {}
+    months = {s: walk_forward_ic(v, outc, icc["min_months"], icc["min_obs"], with_months=True)[1]
+              for s, v in sigs.items()}
+    sensitivities["IC shrunk toward 0.05"] = (sigs, {s: shrink_ic(ic_wf[s], months[s], fixed, 120) for s in sigs})
+    no_tips = {s: v.assign(tips_vs_nominal=np.nan) for s, v in sigs.items()}
+    sensitivities["Without TIPS vs nominals"] = (no_tips, None)
+    sensitivities["Without TIPS carry"] = ({**sigs, "carry": sigs["carry"].assign(tips_vs_nominal=np.nan)}, None)
+    lvl = sens.carry_level(carry_raw, vol, zw_, zm_).clip(-cfg["signals"]["clip"], cfg["signals"]["clip"])
+    sensitivities["Carry as level / volatility"] = ({**sigs, "carry": lvl}, None)
+    for name, (sg_v, ics) in sensitivities.items():
+        if ics is None:          # signals changed: their walk-forward ICs are re-estimated
+            ics = {s: walk_forward_ic(v, outc, icc["min_months"], icc["min_obs"]) for s, v in sg_v.items()}
+        res = run_overlay(P, returns, pr, sg_v, ics, saa, block_of, cfg, total=total_for(MAIN))
+        stats.append({"profile": MAIN, "variant": name + " (sensitivity)", **stats_row(res)})
+        rets.append(pd.DataFrame({"gross": res.gross, "net": res.net}).assign(profile=MAIN,
+                                                                             variant=name + " (sensitivity)"))
+        print(f"  {name:28s} IR {stats[-1]['Information ratio (net)']:.2f}, "
+              f"active {stats[-1]['Active return (net)']:.2%}")
+    # is each variant distinguishable from the main backtest? t-stat of the monthly net return difference
+    rw = pd.concat(rets).query("profile == @MAIN").rename_axis("date").reset_index().pivot(
+        index="date", columns="variant", values="net")
+    dmain = rw.sub(rw["IC-weighted (walk-forward)"], axis=0)
+    tdiff = dmain.mean() / dmain.std() * np.sqrt(dmain.count())
+    for row in stats:
+        if row["profile"] == MAIN:
+            row["t-stat of difference vs main"] = float(tdiff.get(row["variant"], np.nan))
+    r = main_res
+    cost_tab = sens.cost_table(r.gross, r.turnover, [10, 20, 30])
+    sub_tab = sens.subperiods(r.net, [("2000-01", "2008-12"), ("2009-01", "2019-12"), ("2020-01", "2026-12")])
+    st_tab = sens.static_timing(r.positions, r.pair_ret)
+    bias = sens.te_bias(r.gross, r.te)
+    decay = sens.ic_decay(sigs, pr, vol, [1, 3, 6, 12])
+    print("Costs:", cost_tab.round(4).to_dict("records"))
+    print(sub_tab.round(3).to_string(index=False))
+    print(st_tab.round(4).to_string())
+    print("TE bias:", {k: round(v, 4) for k, v in bias.items()})
+    print(decay.pivot(index="signal", columns="horizon_months", values="ic").round(3).to_string())
+
     # ------------------------------------------------------------------ outputs
     OUT.mkdir(parents=True, exist_ok=True)
     live.to_csv(OUT / "live_decisions.csv", index=False)
@@ -166,6 +208,10 @@ def main(snapshot_name: str | None = None) -> None:
         OUT / "backtest_positions.csv", index=False)
     pd.concat(te_hist).rename_axis("date").to_csv(OUT / "backtest_te.csv")
     P.to_csv(OUT / "pair_weights.csv")
+    cost_tab.to_csv(OUT / "sens_costs.csv", index=False)
+    sub_tab.to_csv(OUT / "sens_subperiods.csv", index=False)
+    st_tab.to_csv(OUT / "sens_static_timing.csv")
+    decay.to_csv(OUT / "sens_ic_decay.csv", index=False)
     if ex_rows:
         exo = pd.concat(ex_rows).rename_axis("decision").reset_index()
         exo["name"] = exo["decision"].map({k: d["name"] for k, d in cfg["decisions"].items()})
@@ -181,6 +227,7 @@ def main(snapshot_name: str | None = None) -> None:
         "live_total_te": live_total,
         "live_total_scale": live_scale,
         "total_risk_basis": "SAA CMA covariance; SAA active weights vs the reference plus the TAA tilts",
+        "te_bias": bias,
         "overlay_example": cfg.get("overlay_example") or {},
         "overlay": cfg.get("overlay") or {},
         "carry_notes": {k: v["note"] for k, v in cfg["signals"]["carry"].items()},

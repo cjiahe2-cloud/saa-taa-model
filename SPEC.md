@@ -185,15 +185,17 @@ Settings: `config/taa.yaml`. Pipeline: `scripts/run_taa.py` (after `run_saa.py`)
 |---|---|---|---|
 | Equities vs government bonds | Equities block | Government bonds block | between |
 | Credit vs government bonds | Credit block | Government bonds block | between |
-| Commodities vs equities | Commodities | Equities block | between |
-| Gold vs government bonds | Gold | Government bonds block | between |
+| Commodities vs 65/35 mix | Commodities | 65% equities + 35% government bonds | between |
+| Gold vs 65/35 mix | Gold | 65% equities + 35% government bonds | between |
 | US vs developed ex-US | US | Europe + Japan | within |
 | EM vs developed | EM | US + Europe + Japan | within |
 | Duration | UST 7-10Y | UST 1-3Y | within |
 | TIPS vs nominals | TIPS | UST 7-10Y | within |
 | High yield vs IG | HY | IG | within |
 
-Block legs use the Stage 1 split. No pair is funded from cash: the SAA holds almost none, and the portfolio is
+Block legs use the Stage 1 split. The diversifiers were funded from equities and government bonds respectively
+until the 2026-12-07 review: "commodities vs equities" cancelled the equities-vs-bonds view, so both are now
+funded from the reference mix. No pair is funded from cash: the SAA holds almost none, and the portfolio is
 long-only. Before an ETF or its proxy exists, a leg is renormalised over its available members (≥ 50% of the
 leg's weight must be available).
 
@@ -203,8 +205,8 @@ leg's weight must be available).
 | Momentum | 12-month relative return / pair volatility (36m) | all |
 | Value (since 2026-12-06) | Building-block expected excess return, first leg − second, z-scored vs its own 10 years (doc §2.5: CMAs drive value). Equities vs bonds: CAPE earnings yield − (10Y − Cleveland Fed expected inflation); duration: Kim-Wright term premium 8.5Y − 2Y; TIPS: expected inflation − 10Y breakeven; US vs ex-US, EM vs DM: trailing 12-month dividend yields (SPY, VGK, EWJ, EEM). CAPE, expected inflation and term premia lagged 1 month | 5 of 9 |
 | Value, old (comparison only) | Minus the relative return over months t-59..t-12, risk-adjusted (5-year reversal, Asness-Moskowitz-Pedersen) | all |
-| Carry | Yield advantage of the first leg, z-scored vs its own 10 years: Baa−10Y (credit), −10Y (gold), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG) | 5 of 9 |
-| Macro (since 2026-12-06) | Four themes, two FRED indicators each, z-scored vs 10 years: growth (CFNAI 3m avg, lag 1m; jobless claims IC4WSA 3m % change, inverted), inflation (6m change in CPI and in PPI-all-commodities inflation, lag 1m), monetary policy (2Y yield 6m change; 10Y−3M curve, inverted), credit conditions (NFCI 3m change; loan officer survey DRTSCILM, quarterly, lag 1m). Theme = sum / √n of available indicators; score = sign-weighted sum / √n of available themes | 8 of 9 (not US vs ex-US) |
+| Carry | Yield advantage of the first leg, z-scored vs its own 10 years: Baa−10Y (credit), 10Y−2Y (duration), CPI YoY−breakeven (TIPS), Baa−Aaa (HY vs IG). Because the level is removed, this is closer to spread value than to carry as practitioners define it | 4 of 9 |
+| Macro (since 2026-12-06) | Four themes, two FRED indicators each, z-scored vs 10 years: growth (CFNAI 3m avg, lag 1m; jobless claims IC4WSA 3m % change, inverted, lag 1m), inflation (6m change in CPI and in PPI-all-commodities inflation, lag 1m), monetary policy (2Y yield 6m change; 10Y−3M curve, inverted), credit conditions (NFCI 3m change, lag 1m; loan officer survey DRTSCILM, quarterly, lag 1m). Theme = sum / √n of available indicators; score = sign-weighted sum / √n of available themes | 8 of 9 (not US vs ex-US) |
 | Risk/sentiment (since 2026-12-06) | VIX 3m change, signed per decision (fear favours bonds, gold, US, duration) | 7 of 9 |
 
 ICE BofA HY/IG yields have only 3 years of history on FRED, so Moody's Baa/Aaa yields stand in for the credit
@@ -214,15 +216,19 @@ carry signals.
 - **IC** = correlation between a signal and the next month's risk-adjusted pair return. It is pooled across
   decisions and estimated walk-forward: at month t it uses only outcomes realised by t (minimum 36 months and 120
   observations).
-- **Combined score** = IC-weighted average of the available signals. Signals with IC ≤ 0 get no weight.
+- **Combined score** = IC-weighted sum of the available signals, rescaled to unit variance (Σwz / √Σw²), clipped
+  ±3. Signals with IC ≤ 0 get no weight. Combined IC = IC-weighted average of the signal ICs.
 - **Expected active return** (Grinold) = √12 × IC × score × pair volatility.
 - **Sizing (risk budgeting)**: maximise α'a − (λ/2)·a'Da, where D is the diagonal of the pair covariance, so each
   decision's stand-alone risk ∝ IC × score. Constraints:
   - ex-ante tracking error (full covariance, 60 months, correlation shrinkage) ≤ 2%;
   - |position| ≤ 5pp, and the sign must match the signal;
+  - no decision above 40% of the TAA's tracking-error variance (1/n with fewer than three active decisions),
+    enforced by re-solving with a tighter bound;
   - |active| ≤ 5pp per block and per asset;
   - SAA + active ≥ 0 (long-only).
-  λ is set so that a combined score of 0.75 on every decision would use the full budget.
+  λ is set once at a reference IC of 0.05: at that IC, a combined score of 0.75 on every decision would use the
+  full budget. Total risk therefore rises and falls with the measured IC.
 - **Total active-risk limit** (2026-12-06): ex-ante tracking error of SAA + TAA vs the reference ≤ 3%, on the SAA's
   CMA covariance (the same risk model as the risk budget by layer). If breached, all tilts are scaled by one factor
   k ∈ [0, 1], the largest that fits; the SAA is never changed. Scaling towards zero keeps every other limit, the
@@ -234,9 +240,13 @@ carry signals.
 
 ### Backtest
 - Monthly, Feb 2000 – Oct 2026, around today's SAA weights (the test measures the tilts, not the SAA).
-- Costs: 10bp per unit of one-way turnover.
+- Costs: 10bp on every unit bought or sold; turnover reported one-way. Signals and trades both use the
+  month-end close.
 - Comparison variants (on the policy portfolio): each signal alone, an equal-weight blend (fixed IC 0.05), and full
-  mean-variance sizing.
+  mean-variance sizing, each with the t-stat of its return difference from the main backtest.
+- Robustness checks (2026-12-07 review, reported only): IC shrinkage, TIPS without the decision or its carry, carry
+  as level ÷ volatility, costs at 10/20/30bp, sub-periods, static-vs-timing split, TE forecast bias, IC decay at
+  1–12 months.
 
 ### Decisions made during the build (2026-11-23)
 - **Sign rule and 5pp position cap.** Without them, full mean-variance held 8.7pp equities vs bonds, offset by

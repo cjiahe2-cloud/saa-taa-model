@@ -20,6 +20,11 @@
     "main": 1.0
   },
   "total_risk_basis": "SAA CMA covariance; SAA active weights vs the reference plus the TAA tilts",
+  "te_bias": {
+    "bias_statistic": 1.1333913221202276,
+    "realised_te": 0.014607873773919625,
+    "ex_ante_te_rms": 0.0131934223808403
+  },
   "overlay_example": {
     "eq_vs_govt": {
       "score_adjust": -0.5,
@@ -63,5 +68,5 @@
     "credit_sloos": "credit",
     "vix": "fear"
   },
-  "generated": "2026-12-07 08:19"
+  "generated": "2026-12-07 08:29"
 }

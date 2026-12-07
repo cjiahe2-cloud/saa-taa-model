@@ -74,10 +74,12 @@ with left:
     st.plotly_chart(fig, width="stretch")
 with right:
     sv = stats.query("profile == @p").set_index("variant").reindex(VARIANTS)
-    tbl = sv[["Active return (net)", "Information ratio (net)", "Hit rate"]].rename_axis(None)
-    tbl.columns = ["Active return", "IR", "Hit rate"]
-    st.dataframe(tbl.style.format({"Active return": "{:+.2%}", "IR": "{:.2f}", "Hit rate": "{:.0%}"}),
-                 width="stretch")
+    tcol = "t-stat of difference vs main"
+    tbl = sv[["Active return (net)", "Information ratio (net)", "Hit rate"]
+             + ([tcol] if tcol in sv else [])].rename_axis(None)
+    tbl.columns = ["Active return", "IR", "Hit rate"] + (["t vs main"] if tcol in sv else [])
+    st.dataframe(tbl.style.format({"Active return": "{:+.2%}", "IR": "{:.2f}", "Hit rate": "{:.0%}",
+                                   "t vs main": "{:+.1f}"}, na_rep="–"), width="stretch")
     rw = t["rets"].query("profile == @p").pivot(index="date", columns="variant", values="net")
     sig_only = [f"{s.title()} only" for s in SIGNALS]
     cc = rw[sig_only].corr().values
@@ -87,8 +89,9 @@ with right:
         f"trades. Average correlation between the single-signal active returns: **{avg_corr:.2f}**. "
         "*Full mean-variance sizing* uses the same signals but also lets correlations set the positions. "
         "*Value* is valuation-based (the SAA's building blocks vs their own 10-year norm); the old 5-year price "
-        "reversal is shown for comparison. With the old value signal, an equal-weight blend earned an IR of only "
-        "0.08 because it cancelled momentum; weighting by walk-forward IC dropped it without hindsight.")
+        "reversal is shown for comparison. *t vs main* is the t-stat of the monthly return difference from the "
+        "IC-weighted backtest: below about 2 in size, the two cannot be told apart. Over 27 years the standard "
+        "error of an IR is about 0.19, so gaps of 0.05–0.10 between the blends are noise.")
 
 # ---------------------------------------------------------------- confidence (IC)
 st.divider()
@@ -184,8 +187,89 @@ st.caption(f"Tracking error rises with signal strength and confidence. It averag
                f" The total limit binds in {(tt['scale'] < 1 - 1e-9).mean():.0%} of months, when the tilts point the "
                "same way as the SAA's own active bets; the tilts are then scaled down." if "scale" in tt else ""))
 
+# ---------------------------------------------------------------- robustness (review C: reported, none adopted)
+if t.get("costs") is not None:
+    st.divider()
+    st.subheader("Robustness checks")
+    st.caption("Fixed in the decision log before they were run, and reported only: none of them changes the model.")
+    r1, r2 = st.columns(2, gap="large")
+    with r1:
+        ct = t["costs"]
+        be = ct[ct["note"] == "breakeven"]["cost_bps"].iloc[0]
+        ct = ct[ct["note"] != "breakeven"].set_index("cost_bps")[["active_net", "information_ratio"]]
+        ct.index = [f"{c:.0f}bp" for c in ct.index]
+        ct.columns = ["Active return (net)", "IR"]
+        st.markdown("**Trading costs**")
+        st.dataframe(ct.style.format({"Active return (net)": "{:+.2%}", "IR": "{:.2f}"}), width="stretch")
+        st.caption(f"Cost per unit bought or sold. Breakeven: about **{be:.0f}bp**. 10bp suits Treasuries and "
+                   "large-cap equity ETFs; high yield, EM and commodity ETFs at sovereign-fund size cost more.")
+    with r2:
+        sp = t["subperiods"].set_index("period")[["active_net", "tracking_error", "information_ratio", "hit_rate"]]
+        sp.columns = ["Active return (net)", "Tracking error", "IR", "Hit rate"]
+        st.markdown("**Sub-periods**")
+        st.dataframe(sp.rename_axis(None).style.format({"Active return (net)": "{:+.2%}", "Tracking error": "{:.2%}",
+                                                        "IR": "{:.2f}", "Hit rate": "{:.0%}"}), width="stretch")
+        st.caption("Most of the return came in 2000–08 and since 2020; 2009–19 added almost nothing.")
+    r1, r2 = st.columns(2, gap="large")
+    with r1:
+        stt = t["static_timing"].set_index("decision").reindex(order)
+        st.markdown("**Static tilt or timing?**")
+        fig = go.Figure()
+        tcm = color_map(["Static tilt", "Timing"])
+        for col, lab in [("static", "Static tilt"), ("timing", "Timing")]:
+            fig.add_bar(y=[names[k] for k in order], x=stt[col], name=lab, orientation="h",
+                        marker=dict(cornerradius=4, color=tcm[lab], line=dict(width=2, color=P["surface"])),
+                        hovertemplate="%{y}<br>" + lab + ": %{x:+.2%} a year<extra></extra>")
+        fig.add_vline(x=0, line_color=P["muted"], line_width=1)
+        style(fig, height=340)
+        fig.update_layout(barmode="relative")
+        fig.update_xaxes(tickformat="+.2%")
+        fig.update_yaxes(autorange="reversed")
+        st.plotly_chart(fig, width="stretch")
+        st.caption(f"Annual gross active return per decision = average position × average return (static) + "
+                   f"timing. Static total {stt['static'].sum():+.2%}, timing {stt['timing'].sum():+.2%}: the "
+                   "return comes from changing positions, not from a permanent tilt.")
+    with r2:
+        dc = t["ic_decay"]
+        piv = dc.pivot(index="signal", columns="horizon_months", values="ic").reindex(SIGNALS)
+        tv = dc.pivot(index="signal", columns="horizon_months", values="t_stat").reindex(SIGNALS)
+        st.markdown("**Information coefficient by horizon**")
+        text = [[f"{v:+.2f}<br>t {tt:.1f}" for v, tt in zip(r, rt)] for r, rt in zip(piv.values, tv.values)]
+        fig = go.Figure(go.Heatmap(
+            z=piv.values, x=[f"{h}m" for h in piv.columns], y=[s.title() for s in piv.index], zmin=-0.15,
+            zmax=0.15, text=text, texttemplate="%{text}", xgap=2, ygap=2,
+            colorscale=[[0, P["div"][0]], [0.5, P["div"][1]], [1, P["div"][2]]],
+            colorbar=dict(thickness=10, len=0.8, tickfont=dict(color=P["muted"])),
+            textfont=dict(color=P["text"], size=11),
+            hovertemplate="%{y}, %{x} ahead<br>IC %{z:+.3f}<extra></extra>"))
+        style(fig, height=340)
+        fig.update_yaxes(autorange="reversed", showgrid=False)
+        fig.update_xaxes(showgrid=False)
+        st.plotly_chart(fig, width="stretch")
+        st.caption("Full-sample pooled IC with the return measured over the next 1–12 months; t-stats clustered "
+                   "by month (Newey-West). Momentum holds up, carry and value strengthen at longer horizons, "
+                   "sentiment fades within a quarter. The model sizes on the 1-month IC because it trades monthly.")
+    sens = stats.query("profile == @p and variant.str.endswith('(sensitivity)')", engine="python")
+    if not sens.empty:
+        tb = sens.set_index("variant")[["Active return (net)", "Information ratio (net)",
+                                        "t-stat of difference vs main"]]
+        tb.index = [i.replace(" (sensitivity)", "") for i in tb.index]
+        tb.columns = ["Active return (net)", "IR", "t vs main"]
+        st.markdown("**Design sensitivities**")
+        st.dataframe(tb.style.format({"Active return (net)": "{:+.2%}", "IR": "{:.2f}", "t vs main": "{:+.1f}"}),
+                     width="stretch")
+        b = m.get("te_bias", {})
+        st.caption(f"Main backtest: IR {bt['Information ratio (net)']:.2f}. None of the differences is "
+                   "distinguishable from noise. Dropping TIPS looks better only because it was chosen after seeing "
+                   "TIPS's negative ICs. " + (f"Risk model check: realised tracking error {b['realised_te']:.2%} vs "
+                   f"ex-ante {b['ex_ante_te_rms']:.2%}; bias statistic {b['bias_statistic']:.2f} (1 = accurate), "
+                   "so the 60-month covariance understates risk by about "
+                   f"{b['bias_statistic'] - 1:.0%}, mostly in crises." if b else ""))
+
 with st.expander("Full statistics table"):
     tb = stats.set_index(["profile", "variant"]).drop(columns=["Start", "End"])
-    pct = [c for c in tb.columns if c not in ("Months", "Information ratio (net)", "t-stat (net)")]
+    pct = [c for c in tb.columns if c not in ("Months", "Information ratio (net)", "t-stat (net)",
+                                              "Solver fallbacks (months)", "t-stat of difference vs main")]
     st.dataframe(tb.style.format({**{c: "{:.2%}" for c in pct}, "Information ratio (net)": "{:.2f}",
-                                  "t-stat (net)": "{:.2f}", "Months": "{:.0f}"}), width="stretch")
+                                  "t-stat (net)": "{:.2f}", "Months": "{:.0f}", "Solver fallbacks (months)": "{:.0f}",
+                                  "t-stat of difference vs main": "{:+.2f}"}, na_rep="–"), width="stretch")
